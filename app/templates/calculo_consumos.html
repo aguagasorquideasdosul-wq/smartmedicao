@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Cálculo de Consumos</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding: 30px; max-width: 700px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-calculator"></i> Cálculo de Consumos</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+    </div>
+
+    <form id="formCalculoConsumo">
+        <div class="mb-3">
+            <label for="predio" class="form-label">Prédio</label>
+            <select id="predio" class="form-select" required>
+                <option value="">Selecione um Prédio</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="tipo" class="form-label">Tipo</label>
+            <select id="tipo" class="form-select" required>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="mesAno" class="form-label">Mês/Ano</label>
+            <input type="month" id="mesAno" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Calcular</button>
+    </form>
+
+    <div id="mensagem" class="mt-3"></div>
+
+    <!-- Modal de Confirmação -->
+    <div class="modal fade" id="modalConfirmacao" tabindex="-1" aria-labelledby="modalConfirmacaoLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title" id="modalConfirmacaoLabel">Confirmação de Recalculo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Já existe um cálculo de consumo para o mês/ano selecionado. Deseja recalcular com os dados atuais?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-warning" onclick="confirmarCalculo()">Recalcular</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Carregar prédios no select
+        function carregarPredios() {
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(predios => {
+                    const select = document.getElementById("predio");
+                    select.innerHTML = '<option value="">Selecione um Prédio</option>';
+                    predios.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        select.appendChild(opt);
+                    });
+                });
+        }
+
+        // Submeter o formulário para calcular o consumo
+        document.getElementById("formCalculoConsumo").addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            const calculo = {
+                predio_id: document.getElementById("predio").value,
+                tipo: document.getElementById("tipo").value,
+                mes_ano: document.getElementById("mesAno").value
+            };
+
+            fetch("/api/consumos/calcular", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(calculo)
+            })
+            .then(r => r.json())
+            .then(resp => {
+                if (resp.status === "existe") {
+                    // Mostrar modal de confirmação
+                    const modal = new bootstrap.Modal(document.getElementById("modalConfirmacao"));
+                    modal.show();
+                } else {
+                    const msgDiv = document.getElementById("mensagem");
+                    msgDiv.innerHTML = `<div class="alert alert-${resp.status === "ok" ? "success" : "danger"}">${resp.mensagem}</div>`;
+                }
+            });
+        });
+
+        // Confirmar o recálculo
+        function confirmarCalculo() {
+            const calculo = {
+                predio_id: document.getElementById("predio").value,
+                tipo: document.getElementById("tipo").value,
+                mes_ano: document.getElementById("mesAno").value,
+                force: true
+            };
+
+            fetch("/api/consumos/calcular", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(calculo)
+            })
+            .then(r => r.json())
+            .then(resp => {
+                const msgDiv = document.getElementById("mensagem");
+                msgDiv.innerHTML = `<div class="alert alert-${resp.status === "ok" ? "success" : "danger"}">${resp.mensagem}</div>`;
+                bootstrap.Modal.getInstance(document.getElementById("modalConfirmacao")).hide();
+            });
+        }
+
+        // Inicializar a página carregando os prédios
+        carregarPredios();
+    </script>
+</body>
+</html>

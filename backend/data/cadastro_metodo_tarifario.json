@@ -1,0 +1,17 @@
+[
+    {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "metodo": "desconto_tarifa_minima",
+        "parametros": {    },
+        "data_inicio": "2023-01-01"
+    },
+    {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "gas",
+        "metodo": "linear_faixa_unica",
+        "parametros": {    },
+        "data_inicio": "2023-01-01"
+    }
+]
+  

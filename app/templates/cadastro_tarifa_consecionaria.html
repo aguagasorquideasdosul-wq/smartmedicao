@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Cadastrar Tarifa</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding: 30px; max-width: 700px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-cash-coin"></i> Cadastro de Tarifas de Consecionarias</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+    </div>
+    <form id="formTarifa">
+        <div class="mb-3">
+            <label class="form-label">Prédio</label>
+            <select id="predioId" class="form-select" required></select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Tipo</label>
+            <select id="tipo" class="form-select" required>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Faixa Início</label>
+            <input type="number" id="faixaInicio" class="form-control" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Faixa Fim</label>
+            <input type="number" id="faixaFim" class="form-control" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Preço m^3</label>
+            <input type="number" id="preco" class="form-control" step="0.01" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Valor Acumulado</label>
+            <input type="number" id="acumulado" class="form-control" step="0.01" required>
+        </div>        
+        <div class="mb-3">
+            <label class="form-label">Data Início</label>
+            <input type="date" id="dataInicio" class="form-control" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Data Fim</label>
+            <input type="date" id="dataFim" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-primary">Cadastrar</button>
+    </form>
+    <div id="mensagem" class="mt-3"></div>
+    <script>
+        function carregarPredios() {
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(lista => {
+                    const select = document.getElementById("predioId");
+                    lista.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        select.appendChild(opt);
+                    });
+                });
+        }
+        document.getElementById("formTarifa").addEventListener("submit", function(e) {
+            e.preventDefault();
+            const tarifa = {
+                predio_id: document.getElementById("predioId").value,
+                tipo: document.getElementById("tipo").value,
+                faixa_inicio: document.getElementById("faixaInicio").value,
+                faixa_fim: document.getElementById("faixaFim").value,
+                preco: document.getElementById("preco").value || 0.0,
+                acumulado: document.getElementById("acumulado").value || 0.0,
+                data_inicio: document.getElementById("dataInicio").value,
+                data_fim: document.getElementById("dataFim").value || null
+            };
+            fetch("/api/tarifas/cadastrar", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(tarifa)
+            })
+            .then(r => r.json())
+            .then(resp => {
+                const msgDiv = document.getElementById("mensagem");
+                msgDiv.innerHTML = `<div class="alert alert-${resp.status === "ok" ? "success" : "danger"}">${resp.mensagem}</div>`;
+                if (resp.status === "ok") document.getElementById("formTarifa").reset();
+            });
+        });
+        carregarPredios();
+    </script>
+</body>
+</html>

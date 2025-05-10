@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Lista de Consumos</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding: 30px; max-width: 1100px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-list"></i> Lista de Consumos</h2>
+
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <button class="btn btn-primary" onclick="carregarConsumos()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+    </div>
+
+    <!-- Filtros -->
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <select id="filtroPredio" class="form-select">
+                <option value="">Todos os Prédios</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <input type="month" id="filtroMes" class="form-control" placeholder="Mês/Ano">
+        </div>
+        <div class="col-md-3">
+            <select id="filtroTipo" class="form-select">
+                <option value="">Todos os Tipos</option>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <input type="text" id="filtroApto" class="form-control" placeholder="Nome do Apto">
+        </div>
+    </div>
+    <div class="d-flex justify-content-end mb-3">
+        <button class="btn btn-primary" onclick="carregarConsumos()"><i class="bi bi-search"></i> Buscar</button>
+    </div>
+
+    <!-- Mensagem -->
+    <div id="mensagem" class="mb-3"></div>
+
+    <!-- Tabela de Consumos -->
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Prédio</th>
+                <th>Apartamento</th>
+                <th>Tipo</th>
+                <th>Mês/Ano</th>
+                <th>Leitura Anterior</th>
+                <th>Leitura Atual</th>
+                <th>Consumo</th>
+                <th>Observação</th>
+            </tr>
+        </thead>
+        <tbody id="tabelaConsumos"></tbody>
+    </table>
+
+    <script>
+        function carregarPrediosFiltro() {
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(predios => {
+                    const select = document.getElementById("filtroPredio");
+                    select.innerHTML = '<option value="">Todos os Prédios</option>';
+                    predios.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        select.appendChild(opt);
+                    });
+                });
+        }
+
+        function carregarConsumos() {
+            const predio_id = document.getElementById("filtroPredio").value;
+            const nome_apto = document.getElementById("filtroApto").value;
+            const mes_ano = document.getElementById("filtroMes").value;
+            const tipo = document.getElementById("filtroTipo").value;
+
+            const query = new URLSearchParams({ predio_id, nome_apto, mes_ano, tipo });
+
+            fetch("/api/consumos/listar?" + query)
+                .then(r => r.json())
+                .then(lista => {
+                    const tbody = document.getElementById("tabelaConsumos");
+                    tbody.innerHTML = "";
+                    lista.forEach(c => {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td>${c.predio}</td>
+                            <td>${c.apartamento}</td>
+                            <td>${c.tipo}</td>
+                            <td>${c.mes_ano}</td>
+                            <td>${c.leitura_anterior}</td>
+                            <td>${c.leitura_atual}</td>
+                            <td>${c.consumo}</td>
+                            <td>${c.observacao || "N/A"}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                });
+        }
+
+        carregarPrediosFiltro();
+        carregarConsumos();
+    </script>
+</body>
+</html>

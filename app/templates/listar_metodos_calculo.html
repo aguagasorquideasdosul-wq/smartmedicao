@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Métodos Cadastrados</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding: 30px; max-width: 1100px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-gear"></i> Métodos Cadastrados</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <button class="btn btn-primary" onclick="carregarMetodos()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        <a href="/cadastro/metodo_calculo" class="btn btn-success"><i class="bi bi-gear"></i> Novo Método</a>
+    </div>
+    <div id="mensagem" class="mb-3"></div>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Prédio</th>
+                <th>Tipo</th>
+                <th>Método</th>
+                <th>Parâmetros</th>
+                <th>Data Início</th>
+                <th>Data Fim</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabelaMetodos"></tbody>
+    </table>
+
+    <!-- Modal de confirmação de remoção -->
+    <div class="modal fade" id="modalRemoverMetodo" tabindex="-1" aria-labelledby="modalRemoverMetodoLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" id="modalRemoverMetodoLabel">Confirmar Remoção</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Tem certeza de que deseja remover o método <strong id="nomeMetodoRemover"></strong>?</p>
+                    <div id="erroRemocaoMetodo" class="alert alert-danger d-none"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmarRemocaoMetodo()">Remover</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de edição -->
+    <div class="modal fade" id="modalEditarMetodo" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="formEditarMetodo" onsubmit="salvarEdicaoMetodo(event)">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Editar Método</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="editMetodoId">
+                        <div class="mb-3">
+                            <label class="form-label">Prédio</label>
+                            <select id="editPredioId" class="form-select" required></select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Tipo</label>
+                            <select id="editTipo" class="form-select" required>
+                                <option value="agua">Água</option>
+                                <option value="gas">Gás</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Método</label>
+                            <input type="text" id="editMetodo" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Parâmetros (JSON)</label>
+                            <textarea id="editParametros" class="form-control"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Data Início</label>
+                            <input type="date" id="editDataInicio" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Data Fim</label>
+                            <input type="date" id="editDataFim" class="form-control">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let idMetodoParaRemover = null;
+
+        function removerMetodo(id, metodo) {
+            idMetodoParaRemover = id;
+            document.getElementById("nomeMetodoRemover").innerText = metodo;
+            document.getElementById("erroRemocaoMetodo").classList.add("d-none");
+            document.getElementById("erroRemocaoMetodo").innerText = "";
+            const modal = new bootstrap.Modal(document.getElementById('modalRemoverMetodo'));
+            modal.show();
+        }
+
+        function confirmarRemocaoMetodo() {
+            fetch(`/api/metodos/${idMetodoParaRemover}`, {
+                method: 'DELETE'
+            })
+            .then(res => res.json())
+            .then(json => {
+                if (json.status === "ok") {
+                    document.getElementById("mensagem").innerHTML = `<div class="alert alert-success">${json.mensagem}</div>`;
+                    bootstrap.Modal.getInstance(document.getElementById('modalRemoverMetodo')).hide();
+                    carregarMetodos();
+                } else {
+                    const erroDiv = document.getElementById("erroRemocaoMetodo");
+                    erroDiv.innerText = json.mensagem;
+                    erroDiv.classList.remove("d-none");
+                }
+            });
+        }
+
+        function editarMetodo(metodo) {
+            document.getElementById('editMetodoId').value = metodo.id;
+            document.getElementById('editTipo').value = metodo.tipo;
+            document.getElementById('editMetodo').value = metodo.metodo;
+            document.getElementById('editParametros').value = metodo.parametros || '';
+            document.getElementById('editDataInicio').value = metodo.data_inicio;
+            document.getElementById('editDataFim').value = metodo.data_fim || '';
+
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(predios => {
+                    const select = document.getElementById("editPredioId");
+                    select.innerHTML = '';
+                    predios.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        if (p.nome === metodo.predio) opt.selected = true;
+                        select.appendChild(opt);
+                    });
+                });                
+
+            new bootstrap.Modal(document.getElementById('modalEditarMetodo')).show();
+        }
+
+        function salvarEdicaoMetodo(event) {
+            event.preventDefault();
+            const id = document.getElementById("editMetodoId").value;
+            const metodo = {
+                predio_id: document.getElementById("editPredioId").value,
+                tipo: document.getElementById("editTipo").value,
+                metodo: document.getElementById("editMetodo").value,
+                parametros: document.getElementById("editParametros").value || null,
+                data_inicio: document.getElementById("editDataInicio").value,
+                data_fim: document.getElementById("editDataFim").value || null
+            };
+
+            fetch(`/api/metodos/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(metodo)
+            })
+            .then(r => r.json())
+            .then(resp => {
+                document.getElementById("mensagem").innerHTML = `<div class="alert alert-info">${resp.mensagem}</div>`;
+                bootstrap.Modal.getInstance(document.getElementById('modalEditarMetodo')).hide();
+                carregarMetodos();
+            });
+        }        
+
+        function carregarMetodos() {
+            fetch("/api/metodos/listar")
+                .then(r => r.json())
+                .then(lista => {
+                    const tbody = document.getElementById("tabelaMetodos");
+                    tbody.innerHTML = "";
+                    lista.forEach(m => {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td>${m.predio}</td>
+                            <td>${m.tipo}</td>
+                            <td>${m.metodo}</td>
+                            <td>${m.parametros || ""}</td>
+                            <td>${m.data_inicio}</td>
+                            <td>${m.data_fim || ""}</td>
+                            <td>
+                                <button class="btn btn-warning btn-sm" onclick='editarMetodo(${JSON.stringify(m)})'><i class="bi bi-pencil"></i></button>
+                                <button class="btn btn-danger btn-sm" onclick="removerMetodo(${m.id}, '${m.metodo}')"><i class="bi bi-trash"></i></button>
+                            </td>`;
+                        tbody.appendChild(tr);
+                    });
+                });
+        }
+
+        carregarMetodos();
+    </script>
+</body>
+</html>

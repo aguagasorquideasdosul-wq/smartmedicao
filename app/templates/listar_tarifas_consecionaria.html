@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Tarifas Cadastradas</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding: 30px; max-width: 1100px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-cash-coin"></i> Tarifas Cadastradas</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <button class="btn btn-primary" onclick="carregarTarifas()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        <a href="/cadastro/tarifa" class="btn btn-success"><i class="bi bi-cash-coin"></i> Nova Tarifa</a>
+    </div>
+    <div id="mensagem" class="mb-3"></div>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Prédio</th>
+                <th>Tipo</th>
+                <th>Faixa Início</th>
+                <th>Faixa Fim</th>
+                <th>Preço m^3</th>
+                <th>Acumulado</th>
+                <th>Data Início</th>
+                <th>Data Fim</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabelaTarifas"></tbody>
+    </table>
+
+<!-- Modal de confirmação de remoção -->
+<div class="modal fade" id="modalRemoverTarifa" tabindex="-1" aria-labelledby="modalRemoverTarifaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="modalRemoverTarifaLabel">Confirmar Remoção</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Tem certeza de que deseja remover a tarifa de <strong id="tipoTarifaRemover"></strong>?</p>
+                <div id="erroRemocaoTarifa" class="alert alert-danger d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" onclick="confirmarRemocaoTarifa()">Remover</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de edição -->
+<div class="modal fade" id="modalEditarTarifa" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formEditarTarifa" onsubmit="salvarEdicaoTarifa(event)">
+                <div class="modal-header">
+                    <h5 class="modal-title">Editar Tarifa</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editTarifaId">
+                    <div class="mb-3">
+                        <label class="form-label">Prédio</label>
+                        <select id="editPredioId" class="form-select" required></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo</label>
+                        <select id="editTipo" class="form-select" required>
+                            <option value="agua">Água</option>
+                            <option value="gas">Gás</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Faixa Início</label>
+                        <input type="number" id="editFaixaInicio" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Faixa Fim</label>
+                        <input type="number" id="editFaixaFim" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Preço</label>
+                        <input type="number" id="editPreco" class="form-control" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Valor Acumulado</label>
+                        <input type="number" id="editAcumulado" class="form-control" step="0.01">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Data Início</label>
+                        <input type="date" id="editDataInicio" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Data Fim</label>
+                        <input type="date" id="editDataFim" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+    <script>
+        let idTarifaParaRemover = null;
+
+        function removerTarifa(id, tipo) {
+            idTarifaParaRemover = id;
+            document.getElementById("tipoTarifaRemover").innerText = tipo;
+            document.getElementById("erroRemocaoTarifa").classList.add("d-none");
+            document.getElementById("erroRemocaoTarifa").innerText = "";
+            const modal = new bootstrap.Modal(document.getElementById('modalRemoverTarifa'));
+            modal.show();
+        }
+
+        function confirmarRemocaoTarifa() {
+            fetch(`/api/tarifas/${idTarifaParaRemover}`, {
+                method: 'DELETE'
+            })
+            .then(res => res.json())
+            .then(json => {
+                if (json.status === "ok") {
+                    document.getElementById("mensagem").innerHTML = `<div class="alert alert-success">${json.mensagem}</div>`;
+                    bootstrap.Modal.getInstance(document.getElementById('modalRemoverTarifa')).hide();
+                    carregarTarifas();
+                } else {
+                    const erroDiv = document.getElementById("erroRemocaoTarifa");
+                    erroDiv.innerText = json.mensagem;
+                    erroDiv.classList.remove("d-none");
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                const erroDiv = document.getElementById("erroRemocaoTarifa");
+                erroDiv.innerText = "Erro inesperado ao tentar remover a tarifa.";
+                erroDiv.classList.remove("d-none");
+            });
+        }
+
+        function carregarTarifas() {
+            fetch("/api/tarifas/listar")
+                .then(r => r.json())
+                .then(lista => {
+                    const tbody = document.getElementById("tabelaTarifas");
+                    tbody.innerHTML = "";
+                    lista.forEach(t => {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td>${t.predio}</td>
+                            <td>${t.tipo}</td>
+                            <td>${t.faixa_inicio}</td>
+                            <td>${t.faixa_fim}</td>
+                            <td>${t.preco}</td>
+                            <td>${t.acumulado}</td>
+                            <td>${t.data_inicio}</td>
+                            <td>${t.data_fim || ""}</td>
+                            <td>
+                                <button class="btn btn-warning btn-sm" onclick='editarTarifa(${JSON.stringify(t)})'><i class="bi bi-pencil"></i></button>
+                                <button class="btn btn-danger btn-sm" onclick="removerTarifa(${t.id}, '${t.tipo}')"><i class="bi bi-trash"></i></button>
+                            </td>`;
+                        tbody.appendChild(tr);
+                    });
+                });
+        }
+
+        function editarTarifa(tarifa) {
+            document.getElementById('editTarifaId').value = tarifa.id;
+            document.getElementById('editTipo').value = tarifa.tipo;
+            document.getElementById('editFaixaInicio').value = tarifa.faixa_inicio;
+            document.getElementById('editFaixaFim').value = tarifa.faixa_fim;
+            document.getElementById('editPreco').value = tarifa.preco;
+            document.getElementById('editAcumulado').value = tarifa.acumulado || '';
+            document.getElementById('editDataInicio').value = tarifa.data_inicio;
+            document.getElementById('editDataFim').value = tarifa.data_fim || '';
+
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(predios => {
+                    const select = document.getElementById("editPredioId");
+                    select.innerHTML = '';
+                    predios.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        if (p.nome === tarifa.predio) opt.selected = true;
+                        select.appendChild(opt);
+                    });
+                });
+
+            new bootstrap.Modal(document.getElementById('modalEditarTarifa')).show();
+        }
+
+        function salvarEdicaoTarifa(event) {
+            event.preventDefault();
+            const id = document.getElementById("editTarifaId").value;
+            const tarifa = {
+                predio_id: document.getElementById("editPredioId").value,
+                tipo: document.getElementById("editTipo").value,
+                faixa_inicio: document.getElementById("editFaixaInicio").value,
+                faixa_fim: document.getElementById("editFaixaFim").value,
+                preco: document.getElementById("editPreco").value,
+                acumulado: document.getElementById("editAcumulado").value || null,
+                data_inicio: document.getElementById("editDataInicio").value,
+                data_fim: document.getElementById("editDataFim").value || null
+            };
+
+            fetch(`/api/tarifas/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(tarifa)
+            })
+            .then(r => r.json())
+            .then(resp => {
+                document.getElementById("mensagem").innerHTML = `<div class="alert alert-info">${resp.mensagem}</div>`;
+                bootstrap.Modal.getInstance(document.getElementById('modalEditarTarifa')).hide();
+                carregarTarifas();
+            });
+        }
+        
+        carregarTarifas();
+    </script>
+</body>
+</html>

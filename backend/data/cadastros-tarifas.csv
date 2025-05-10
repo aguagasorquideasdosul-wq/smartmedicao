@@ -1,0 +1,14 @@
+nome_predio,tipo,data_inicio,data_fim,faixa_inicio,faixa_fim,preco,acumulado
+condominio orquideas do sul,agua,2022-01-12,2023-01-12,0,10,0.0,79.25
+condominio orquideas do sul,agua,2022-01-12,2023-01-12,10,20,10.22,79.25
+condominio orquideas do sul,agua,2022-01-12,2023-01-12,20,30,14.23,181.45
+condominio orquideas do sul,agua,2022-01-12,2023-01-12,30,1000000,20.34,323.75
+condominio orquideas do sul,agua,2023-01-12,2024-06-12,0,10,0.0,83.3
+condominio orquideas do sul,agua,2023-01-12,2024-06-12,10,20,10.75,83.3
+condominio orquideas do sul,agua,2023-01-12,2024-06-12,20,30,14.95,190.8
+condominio orquideas do sul,agua,2023-01-12,2024-06-12,30,1000000,21.38,340.3
+condominio orquideas do sul,agua,2024-06-12,,0,10,0,91.6
+condominio orquideas do sul,agua,2024-06-12,,10,20,11.83,91.6
+condominio orquideas do sul,agua,2024-06-12,,20,30,16.44,209.9
+condominio orquideas do sul,agua,2024-06-12,,30,1000000,23.52,374.3
+condominio orquideas do sul,gas,2022-01-01,,0,1000000,1.0,0.0

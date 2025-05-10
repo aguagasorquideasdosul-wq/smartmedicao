@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Prédios Cadastrados</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <style>body { padding: 30px; } .container { max-width: 1000px; }</style>
+</head>
+<body>
+<div class="container">
+    <h2><i class="bi bi-buildings"></i> Lista de Prédios</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <button class="btn btn-primary" onclick="carregarPredios()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        <a href="/cadastro/predio" class="btn btn-primary"><i class="bi bi-building-add"></i> Novo Prédio</a>
+    </div>
+    <div id="mensagem"></div>
+    <table class="table table-striped">
+        <thead>
+        <tr>
+            <th>Nome</th><th>CNPJ</th><th>Síndico</th><th>Telefone</th><th>Email</th><th>Ações</th>
+        </tr>
+        </thead>
+        <tbody id="tabelaPredios"></tbody>
+    </table>
+</div>
+
+<!-- Modal Edição -->
+<div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formEditar">
+                <div class="modal-header"><h5 class="modal-title">Editar Prédio</h5></div>
+                <div class="modal-body">
+                    <input type="hidden" id="editId">
+                    <div class="mb-2"><label>Nome</label><input class="form-control" id="editNome"></div>
+                    <div class="mb-2"><label>CNPJ</label><input class="form-control" id="editCnpj"></div>
+                    <div class="mb-2"><label>Síndico</label><input class="form-control" id="editSindico"></div>
+                    <div class="mb-2"><label>Telefone</label><input class="form-control" id="editTelefone"></div>
+                    <div class="mb-2"><label>Email</label><input class="form-control" id="editEmail"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Confirmação de Remoção -->
+<div class="modal fade" id="modalConfirmarRemocao" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Remover Prédio</h5></div>
+            <div class="modal-body">
+                <p id="textoConfirmacao">Tem certeza que deseja remover este prédio?</p>
+                <div id="erroRemocao" class="alert alert-warning d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="btnConfirmarRemover">Remover</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let modalEditar, modalRemocao, idParaRemover;
+
+document.addEventListener("DOMContentLoaded", () => {
+    modalEditar = new bootstrap.Modal(document.getElementById('modalEditar'));
+    modalRemocao = new bootstrap.Modal(document.getElementById('modalConfirmarRemocao'));
+    carregarPredios();
+});
+
+function carregarPredios() {
+    fetch('/api/predios/listar')
+        .then(res => res.json())
+        .then(predios => {
+            const tbody = document.getElementById('tabelaPredios');
+            tbody.innerHTML = '';
+            predios.forEach(p => {
+                const linha = document.createElement('tr');
+                linha.innerHTML = `
+                    <td>${p.nome}</td>
+                    <td>${p.cnpj}</td>
+                    <td>${p.sindico}</td>
+                    <td>${p.telefone}</td>
+                    <td>${p.email || ''}</td>
+                    <td>
+                        <button class="btn btn-sm btn-warning me-1" onclick='abrirModal(${JSON.stringify(p)})'><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-sm btn-danger" onclick="confirmarRemocao(${p.id}, '${p.nome}')"><i class="bi bi-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(linha);
+            });
+        });
+}
+
+function confirmarRemocao(id, nome) {
+    idParaRemover = id;
+    document.getElementById("textoConfirmacao").innerText = `Deseja realmente remover o prédio "${nome}"?`;
+    document.getElementById("erroRemocao").classList.add("d-none");
+    modalRemocao.show();
+}
+
+document.getElementById("btnConfirmarRemover").addEventListener("click", () => {
+    fetch(`/api/predios/${idParaRemover}`, { method: 'DELETE' })
+        .then(res => res.json())
+        .then(resp => {
+            if (resp.status === "erro") {
+                const divErro = document.getElementById("erroRemocao");
+                divErro.innerHTML = resp.mensagem;
+                divErro.classList.remove("d-none");
+            } else {
+                document.getElementById("mensagem").innerHTML = `<div class="alert alert-success">${resp.mensagem}</div>`;
+                modalRemocao.hide();
+                carregarPredios();
+            }
+        });
+});
+
+function abrirModal(p) {
+    document.getElementById('editId').value = p.id;
+    document.getElementById('editNome').value = p.nome;
+    document.getElementById('editCnpj').value = p.cnpj;
+    document.getElementById('editSindico').value = p.sindico;
+    document.getElementById('editTelefone').value = p.telefone;
+    document.getElementById('editEmail').value = p.email || '';
+    modalEditar.show();
+}
+
+document.getElementById('formEditar').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const id = document.getElementById('editId').value;
+    const data = {
+        nome: document.getElementById('editNome').value,
+        cnpj: document.getElementById('editCnpj').value,
+        sindico: document.getElementById('editSindico').value,
+        telefone: document.getElementById('editTelefone').value,
+        email: document.getElementById('editEmail').value
+    };
+    fetch(`/api/predios/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    })
+        .then(res => res.json())
+        .then(r => {
+            document.getElementById('mensagem').innerHTML = `<div class="alert alert-info">${r.mensagem}</div>`;
+            modalEditar.hide();
+            carregarPredios();
+        });
+});
+</script>
+</body>
+</html>

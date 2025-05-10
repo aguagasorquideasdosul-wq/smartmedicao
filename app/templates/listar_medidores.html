@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Medidores Cadastrados</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding: 30px; max-width: 1100px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-compass"></i> Medidores Cadastrados</h2>
+
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <button class="btn btn-primary" onclick="carregarMedidores()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        <a href="/cadastro/medidor" class="btn btn-success"><i class="bi bi-compass"></i> Novo Medidor</a>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <select id="filtroPredio" class="form-select">
+                <option value="">Todos os Prédios</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <input type="text" id="filtroApto" class="form-control" placeholder="Nome do Apto">
+        </div>
+        <div class="col-md-3">
+            <select id="filtroTipo" class="form-select">
+                <option value="">Todos os Tipos</option>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" onclick="carregarMedidores()"><i class="bi bi-search"></i> Buscar</button>
+        </div>
+    </div>
+
+    <div id="mensagem" class="mb-3"></div>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Prédio</th>
+                <th>Apartamento</th>
+                <th>Tipo</th>
+                <th>Instalação</th>
+                <th>Remoção</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabelaMedidores"></tbody>
+    </table>
+
+<!-- Modal de confirmação de remoção -->
+<div class="modal fade" id="modalRemoverMedidor" tabindex="-1" aria-labelledby="modalRemoverMedidorLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="modalRemoverMedidorLabel">Confirmar Remoção</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Tem certeza de que deseja remover o medidor do apartamento <strong id="nomeAptoRemover"></strong>?</p>
+                <div id="erroRemocaoMedidor" class="alert alert-danger d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" onclick="confirmarRemocaoMedidor()">Remover</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de edição -->
+<div class="modal fade" id="modalEditarMedidor" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formEditarMedidor" onsubmit="salvarEdicaoMedidor(event)">
+                <div class="modal-header">
+                    <h5 class="modal-title">Editar Medidor</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editMedidorId">
+                    <div class="mb-3">
+                        <label class="form-label">Apartamento</label>
+                        <select id="editAptoId" class="form-select" required></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo</label>
+                        <select id="editTipo" class="form-select" required>
+                            <option value="agua">Água</option>
+                            <option value="gas">Gás</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Data de Instalação</label>
+                        <input type="date" id="editDataInstalacao" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Data de Remoção</label>
+                        <input type="date" id="editDataRemocao" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Leitura Inicial</label>
+                        <input type="number" id="editLeituraInicial" class="form-control" step="0.1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Leitura Final</label>
+                        <input type="number" id="editLeituraFinal" class="form-control" step="0.1">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let idMedidorParaRemover = null;
+
+function carregarPrediosFiltro() {
+    fetch("/api/predios/listar")
+        .then(r => r.json())
+        .then(predios => {
+            const select = document.getElementById("filtroPredio");
+            select.innerHTML = '<option value="">Todos os Prédios</option>';
+            predios.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.text = p.nome;
+                select.appendChild(opt);
+            });
+        });
+}
+
+function carregarMedidores() {
+    const predio_id = document.getElementById("filtroPredio").value;
+    const tipo = document.getElementById("filtroTipo").value;
+    const nome_apto = document.getElementById("filtroApto").value;
+    const query = new URLSearchParams({ predio_id, nome_apto, tipo });
+
+    fetch("/api/medidores/listar?" + query)
+        .then(r => r.json())
+        .then(lista => {
+            const tbody = document.getElementById("tabelaMedidores");
+            tbody.innerHTML = "";
+            lista.forEach(m => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${m.predio}</td>
+                    <td>${m.nome_apto}</td>
+                    <td>${m.tipo}</td>
+                    <td>${m.data_instalacao}</td>
+                    <td>${m.data_remocao || ""}</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick='editarMedidor(${JSON.stringify(m)})'><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-danger btn-sm" onclick="removerMedidor(${m.id}, '${m.nome_apto}')"><i class="bi bi-trash"></i></button>
+                    </td>`;
+                tbody.appendChild(tr);
+            });
+        });
+}
+
+// Função para abrir o modal de confirmação de remoção
+function removerMedidor(id, nome_apto) {
+    idMedidorParaRemover = id;
+    document.getElementById("nomeAptoRemover").innerText = nome_apto;
+    document.getElementById("erroRemocaoMedidor").classList.add("d-none");
+    document.getElementById("erroRemocaoMedidor").innerText = "";
+    const modal = new bootstrap.Modal(document.getElementById('modalRemoverMedidor'));
+    modal.show();
+}
+
+// Função para confirmar a remoção do medidor
+function confirmarRemocaoMedidor() {
+    fetch(`/api/medidores/${idMedidorParaRemover}`, {
+        method: 'DELETE'
+    })
+    .then(res => res.json())
+    .then(json => {
+        if (json.status === "ok") {
+            document.getElementById("mensagem").innerHTML = `<div class="alert alert-success">${json.mensagem}</div>`;
+            const modalElement = bootstrap.Modal.getInstance(document.getElementById('modalRemoverMedidor'));
+            modalElement.hide();
+            carregarMedidores();
+        } else {
+            const erroDiv = document.getElementById("erroRemocaoMedidor");
+            erroDiv.innerText = json.mensagem;
+            erroDiv.classList.remove("d-none");
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        const erroDiv = document.getElementById("erroRemocaoMedidor");
+        erroDiv.innerText = "Erro inesperado ao tentar remover o medidor.";
+        erroDiv.classList.remove("d-none");
+    });
+}
+
+
+
+// Função para abrir o modal de edição com os dados do medidor
+function editarMedidor(medidor) {
+    document.getElementById('editMedidorId').value = medidor.id;
+    document.getElementById('editTipo').value = medidor.tipo;
+    document.getElementById('editDataInstalacao').value = medidor.data_instalacao;
+    document.getElementById('editDataRemocao').value = medidor.data_remocao || '';
+    document.getElementById('editLeituraInicial').value = medidor.leitura_inicial;
+    document.getElementById('editLeituraFinal').value = medidor.leitura_final || '';
+
+    // Carregar a lista de apartamentos no select
+    fetch("/api/apartamentos/listar")
+        .then(r => r.json())
+        .then(apartamentos => {
+            const select = document.getElementById("editAptoId");
+            select.innerHTML = '';
+            apartamentos.forEach(a => {
+                const opt = document.createElement("option");
+                opt.value = a.id;
+                opt.text = `${a.predio} - ${a.nome_apto}`;
+                if (a.id === medidor.apto_id) opt.selected = true;
+                select.appendChild(opt);
+            });
+        });
+
+    // Mostrar o modal
+    new bootstrap.Modal(document.getElementById('modalEditarMedidor')).show();
+}
+
+// Função para salvar as alterações do medidor
+function salvarEdicaoMedidor(event) {
+    event.preventDefault();
+    const id = document.getElementById("editMedidorId").value;
+    const medidor = {
+        apto_id: document.getElementById("editAptoId").value,
+        tipo: document.getElementById("editTipo").value,
+        data_instalacao: document.getElementById("editDataInstalacao").value,
+        data_remocao: document.getElementById("editDataRemocao").value || null,
+        leitura_inicial: document.getElementById("editLeituraInicial").value,
+        leitura_final: document.getElementById("editLeituraFinal").value || null
+    };
+
+    fetch(`/api/medidores/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(medidor)
+    })
+    .then(r => r.json())
+    .then(resp => {
+        document.getElementById("mensagem").innerHTML = `<div class="alert alert-info">${resp.mensagem}</div>`;
+        bootstrap.Modal.getInstance(document.getElementById('modalEditarMedidor')).hide();
+        carregarMedidores();
+    });
+}
+
+
+
+carregarPrediosFiltro();
+carregarMedidores();
+</script>
+</body>
+</html>

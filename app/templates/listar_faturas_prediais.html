@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Faturas Prediais</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding: 30px; max-width: 1100px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-receipt"></i> Faturas Prediais</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <button class="btn btn-primary" onclick="carregarFaturas()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        <a href="/cadastro/fatura_predial" class="btn btn-success"><i class="bi bi-file-earmark-plus"></i> Nova Fatura</a>
+    </div>
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <select id="filtroPredio" class="form-select">
+                <option value="">Todos os Prédios</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select id="filtroTipo" class="form-select">
+                <option value="">Todos os Tipos</option>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" onclick="carregarFaturas()"><i class="bi bi-search"></i> Buscar</button>
+        </div>
+    </div>
+    <div id="mensagem" class="mb-3"></div>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Prédio</th>
+                <th>Tipo</th>
+                <th>Mês/Ano</th>
+                <th>Valor Total</th>
+                <th>Leitura Anterior</th>
+                <th>Leitura Atual</th>
+                <th>Volume Faturado</th>
+                <th>Volume Residual</th>
+                <th>Observação</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabelaFaturas"></tbody>
+    </table>
+
+    <!-- Modal de confirmação de remoção -->
+    <div class="modal fade" id="modalRemoverFatura" tabindex="-1" aria-labelledby="modalRemoverFaturaLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" id="modalRemoverFaturaLabel">Confirmar Remoção</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Tem certeza de que deseja remover a fatura de <strong id="tipoFaturaRemover"></strong> do mês <strong id="mesAnoFaturaRemover"></strong>?</p>
+                    <div id="erroRemocaoFatura" class="alert alert-danger d-none"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmarRemocaoFatura()">Remover</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de edição -->
+    <div class="modal fade" id="modalEditarFatura" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="formEditarFatura" onsubmit="salvarEdicaoFatura(event)">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Editar Fatura</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="editFaturaId">
+                        <div class="mb-3">
+                            <label class="form-label">Prédio</label>
+                            <select id="editPredioId" class="form-select" required></select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Tipo</label>
+                            <select id="editTipo" class="form-select" required>
+                                <option value="agua">Água</option>
+                                <option value="gas">Gás</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mês/Ano</label>
+                            <input type="month" id="editMesAno" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Valor Total</label>
+                            <input type="number" id="editValorTotal" class="form-control" step="0.01" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Leitura Anterior</label>
+                            <input type="number" id="editLeituraAnterior" class="form-control" step="0.01">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Leitura Atual</label>
+                            <input type="number" id="editLeituraAtual" class="form-control" step="0.01">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Volume Faturado</label>
+                            <input type="number" id="editVolumeFaturado" class="form-control" step="0.01">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Volume Residual</label>
+                            <input type="number" id="editVolumeResidual" class="form-control" step="0.01">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Observação</label>
+                            <textarea id="editObservacao" class="form-control"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let idFaturaParaRemover = null;
+
+        function removerFatura(id, tipo, mesAno) {
+            idFaturaParaRemover = id;
+            document.getElementById("tipoFaturaRemover").innerText = tipo;
+            document.getElementById("mesAnoFaturaRemover").innerText = mesAno;
+            document.getElementById("erroRemocaoFatura").classList.add("d-none");
+            document.getElementById("erroRemocaoFatura").innerText = "";
+            const modal = new bootstrap.Modal(document.getElementById('modalRemoverFatura'));
+            modal.show();
+        }
+
+        function confirmarRemocaoFatura() {
+            fetch(`/api/faturas/${idFaturaParaRemover}`, {
+                method: 'DELETE'
+            })
+            .then(res => res.json())
+            .then(json => {
+                if (json.status === "ok") {
+                    document.getElementById("mensagem").innerHTML = `<div class="alert alert-success">${json.mensagem}</div>`;
+                    bootstrap.Modal.getInstance(document.getElementById('modalRemoverFatura')).hide();
+                    carregarFaturas();
+                } else {
+                    const erroDiv = document.getElementById("erroRemocaoFatura");
+                    erroDiv.innerText = json.mensagem;
+                    erroDiv.classList.remove("d-none");
+                }
+            });
+        }
+
+        function editarFatura(fatura) {
+            document.getElementById('editFaturaId').value = fatura.id;
+            document.getElementById('editTipo').value = fatura.tipo;
+            document.getElementById('editMesAno').value = fatura.mes_ano;
+            document.getElementById('editValorTotal').value = fatura.valor_total;
+            document.getElementById('editLeituraAnterior').value = fatura.leitura_anterior || '';
+            document.getElementById('editLeituraAtual').value = fatura.leitura_atual || '';
+            document.getElementById('editVolumeFaturado').value = fatura.volume_faturado || '';
+            document.getElementById('editVolumeResidual').value = fatura.volume_residual || '0';
+            document.getElementById('editObservacao').value = fatura.observacao || '';
+
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(predios => {
+                    const select = document.getElementById("editPredioId");
+                    select.innerHTML = '';
+                    predios.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        if (p.nome === fatura.predio) opt.selected = true;
+                        select.appendChild(opt);
+                    });
+                });
+         
+            new bootstrap.Modal(document.getElementById('modalEditarFatura')).show();
+        }
+
+        function salvarEdicaoFatura(event) {
+            event.preventDefault();
+            const id = document.getElementById("editFaturaId").value;
+            const fatura = {
+                predio_id: document.getElementById("editPredioId").value,
+                tipo: document.getElementById("editTipo").value,
+                mes_ano: document.getElementById("editMesAno").value,
+                valor_total: document.getElementById("editValorTotal").value,
+                leitura_anterior: document.getElementById("editLeituraAnterior").value || null,
+                leitura_atual: document.getElementById("editLeituraAtual").value || null,
+                volume_faturado: document.getElementById("editVolumeFaturado").value || null,
+                volume_residual: document.getElementById("editVolumeResidual").value || null,
+                observacao: document.getElementById("editObservacao").value || null
+            };
+
+            fetch(`/api/faturas/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(fatura)
+            })
+            .then(r => r.json())
+            .then(resp => {
+                document.getElementById("mensagem").innerHTML = `<div class="alert alert-info">${resp.mensagem}</div>`;
+                bootstrap.Modal.getInstance(document.getElementById('modalEditarFatura')).hide();
+                carregarFaturas();
+            });
+        }
+
+        function carregarFaturas() {
+            const predio_id = document.getElementById("filtroPredio").value;
+            const tipo = document.getElementById("filtroTipo").value;
+            const query = new URLSearchParams({ predio_id, tipo });
+
+            fetch("/api/faturas/listar?" + query)
+                .then(r => r.json())
+                .then(lista => {
+                    const tbody = document.getElementById("tabelaFaturas");
+                    tbody.innerHTML = "";
+                    lista.forEach(f => {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td>${f.predio}</td>
+                            <td>${f.tipo}</td>
+                            <td>${f.mes_ano}</td>
+                            <td>${f.valor_total}</td>
+                            <td>${f.leitura_anterior || ""}</td>
+                            <td>${f.leitura_atual || ""}</td>
+                            <td>${f.volume_faturado || "0"}</td>
+                            <td>${f.volume_residual || "0"}</td>
+                            <td>${f.observacao || ""}</td>
+                            <td>
+                                <button class="btn btn-warning btn-sm" onclick='editarFatura(${JSON.stringify(f)})'><i class="bi bi-pencil"></i></button>
+                                <button class="btn btn-danger btn-sm" onclick="removerFatura(${f.id},'${f.tipo}', '${f.mes_ano}')"><i class="bi bi-trash"></i></button>
+                            </td>`;
+                        tbody.appendChild(tr);
+                    });
+                });
+        }
+
+        function carregarPrediosFiltro() {
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(lista => {
+                    const select = document.getElementById("filtroPredio");
+                    lista.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        select.appendChild(opt);
+                    });
+                });
+        }
+
+        carregarPrediosFiltro();
+        carregarFaturas();
+    </script>
+</body>
+</html>

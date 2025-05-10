@@ -1,0 +1,10 @@
+nome_predio,nome_apto,tipo,data_instalacao,data_remocao,leitura_inicial,leitura_final
+condominio orquideas do sul,101A,agua,2022-03-01,,0.89,
+condominio orquideas do sul,102A,agua,2022-03-01,,1.66,
+condominio orquideas do sul,103A,agua,2022-03-01,2023-04-02,0.66,163.29
+condominio orquideas do sul,105A,agua,2023-03-01,2025-01-16,1.14,34.6
+condominio orquideas do sul,106A,agua,2023-03-01,2025-01-08,1.9,116.6
+condominio orquideas do sul,103AC,agua,2023-04-02,,0,
+condominio orquideas do sul,102A,agua,2023-10-25,,0,
+condominio orquideas do sul,105A,agua,2025-01-08,,0.2,
+condominio orquideas do sul,106A,agua,2025-01-16,,116.6,
