@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Mapa de Calor de Consumo</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@3.0.0/dist/chartjs-chart-matrix.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">    
+    <style>
+        body { padding: 30px; max-width: 900px; margin: auto; }
+        #heatmapChart { background: #fff; }
+        .legenda { margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <h2>Mapa de Calor de Consumo</h2>
+    <form id="formHeatmap" class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label for="predio" class="form-label">Prédio</label>
+            <select id="predio" class="form-select" required></select>
+        </div>
+        <div class="col-md-4">
+            <label for="tipo" class="form-label">Tipo</label>
+            <select id="tipo" class="form-select" required>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+            </select>
+        </div>
+        <div class="col-md-4 align-self-end">
+            <button type="submit" class="btn btn-primary w-100">Ver Mapa de Calor</button>
+        </div>
+    </form>
+    <div id="mensagem"></div>
+    <canvas id="heatmapChart" height="400"></canvas>
+    <div class="legenda" id="legendaLeituras"></div>
+    <button id="btnRelatorio" class="btn btn-blue-dark mt-3">Emitir relatório escrito</button>
+    <div id="relatorioEscrito" class="mt-3"></div>
+</div>
+</div>
+<script>
+function carregarPredios() {
+    fetch("/api/predios/listar")
+        .then(r => r.json())
+        .then(predios => {
+            const select = document.getElementById("predio");
+            select.innerHTML = '<option value="">Selecione um Prédio</option>';
+            predios.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.text = p.nome;
+                select.appendChild(opt);
+            });
+        });
+}
+carregarPredios();
+
+let heatmapData = null;
+
+document.getElementById("formHeatmap").addEventListener("submit", function(event) {
+    event.preventDefault();
+    const predioId = document.getElementById("predio").value;
+    const tipo = document.getElementById("tipo").value;
+    document.getElementById("mensagem").innerText = "Carregando...";
+    fetch(`/api/relatorios/heatmap_consumo?predio_id=${predioId}&tipo=${tipo}`)
+        .then(r => r.json())
+        .then(data => {
+            heatmapData = data;
+            renderizarHeatmap(data);
+            renderizarLegenda(data.leituras);
+            document.getElementById("mensagem").innerText = "";
+        })
+        .catch(() => {
+            document.getElementById("mensagem").innerText = "Erro ao carregar dados.";
+        });
+});
+
+function renderizarHeatmap(data) {
+    const ctx = document.getElementById('heatmapChart').getContext('2d');
+    if (window.heatmapChart && typeof window.heatmapChart.destroy === "function") {
+        window.heatmapChart.destroy();
+    }
+    // Prepara os dados para o Chart.js Matrix
+    const aptos = data.apartamentos;
+    const meses = data.meses;
+    const consumos = data.consumos;
+    let matrixData = [];
+    for (let i = 0; i < aptos.length; i++) {
+        for (let j = 0; j < meses.length; j++) {
+            matrixData.push({
+                x: meses[j],
+                y: aptos[i],
+                v: consumos[i][j]
+            });
+        }
+    }
+    window.heatmapChart = new Chart(ctx, {
+        type: 'matrix',
+        data: {
+            datasets: [{
+                label: 'Consumo',
+                data: matrixData,
+                backgroundColor: function(ctx) {
+                    const value = ctx.dataset.data[ctx.dataIndex].v;
+                    // Azul claro para baixo consumo, vermelho para alto
+                    return value > 20 ? '#d73027' :
+                           value > 10 ? '#fc8d59' :
+                           value > 5  ? '#fee08b' :
+                           value > 0  ? '#d9ef8b' : '#f7fbff';
+                },
+                width: ({chart}) => (chart.chartArea || {}).width / meses.length - 2,
+                height: ({chart}) => (chart.chartArea || {}).height / aptos.length - 2,
+            }]
+        },
+        options: {
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        title: ctx => {
+                            const i = ctx[0].raw.y;
+                            const j = ctx[0].raw.x;
+                            return `${aptos[i]} - ${meses[j]}`;
+                        },
+                        label: ctx => `Consumo: ${ctx.raw.v} m³`
+                    }
+                },
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    type: 'category',
+                    labels: meses,
+                    title: { display: true, text: 'Mês/Ano' },
+                    offset: true,
+                    grid: { display: false }
+                },
+                y: {
+                    type: 'category',
+                    labels: aptos,
+                    title: { display: true, text: 'Apartamento' },
+                    offset: true,
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+}
+
+function renderizarLegenda(leituras) {
+    let html = "<b>Últimas leituras:</b><br>";
+    for (const [apto, leitura] of Object.entries(leituras)) {
+        html += `${apto}: ${leitura} &nbsp; `;
+    }
+    document.getElementById("legendaLeituras").innerHTML = html;
+}
+
+// Botão para relatório escrito
+document.getElementById("btnRelatorio").addEventListener("click", function() {
+    if (!heatmapData) {
+        document.getElementById("relatorioEscrito").innerText = "Gere o mapa de calor primeiro.";
+        return;
+    }
+    let html = "<h5>Relatório de Consumo</h5><table class='table table-bordered'><tr><th>Apartamento</th>";
+    heatmapData.meses.forEach(m => html += `<th>${m}</th>`);
+    html += "<th>Última Leitura</th></tr>";
+    heatmapData.apartamentos.forEach((apto, i) => {
+        html += `<tr><td>${apto}</td>`;
+        heatmapData.consumos[i].forEach(c => html += `<td>${c}</td>`);
+        html += `<td>${heatmapData.leituras[apto]}</td></tr>`;
+    });
+    html += "</table>";
+    document.getElementById("relatorioEscrito").innerHTML = html;
+});
+</script>
+</body>
+</html>

@@ -38,7 +38,8 @@ def importar_predio(json_file, force=False):
         return msg
     else :
         cnpj = dados.get("cnpj", "").strip()
-        val = verificar_predio_existente(cnpj)
+        nome = dados.get("nome", "").strip()
+        val = verificar_predio_existente(cnpj, nome)
         if( val != None):
             return f"[ALERTA] Já existe um prédio com o mesmo CNPJ {cnpj}. Use --force para sobrescrever os dados existentes.\nCadastro existente:\n {val}"
         else:

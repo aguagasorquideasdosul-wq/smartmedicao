@@ -5,11 +5,48 @@ import sys
 import traceback
 from config import DB_PATH
 
+from werkzeug.utils import secure_filename
+from backend.scripts.importers.import_medidores import import_dados
+
+
 # Importar funções de inserção e verificação de medidores
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'importers')))
 from backend.scripts.importers.import_medidores import inserir_medidor_dados, verificar_medidor_existente
 
 bp_medidores = Blueprint('bp_medidores', __name__, url_prefix='/api/medidores')
+
+@bp_medidores.route('/importar', methods=['POST'])
+def importar_medidores():
+    try:
+        # Verificar se o arquivo foi enviado
+        if 'file' not in request.files:
+            return jsonify({"status": "erro", "mensagem": "Nenhum arquivo enviado."}), 400
+
+        file = request.files['file']
+
+        # Verificar se o arquivo é um CSV
+        if not file.filename.endswith('.csv'):
+            return jsonify({"status": "erro", "mensagem": "O arquivo deve estar no formato CSV."}), 400
+
+        # Salvar o arquivo temporariamente
+        filename = secure_filename(file.filename)
+        temp_path = os.path.join("temp", filename)
+        os.makedirs("temp", exist_ok=True)
+        file.save(temp_path)
+
+        # Importar os dados do CSV
+        result = import_dados(temp_path)
+
+        # Remover o arquivo temporário
+        os.remove(temp_path)
+
+        if result.get("status") == "erro":
+            return jsonify(result), 400 
+        else:
+            return jsonify(result), 200 
+
+    except Exception as e:
+        return jsonify({"status": "erro", "mensagem": str(e)}), 500
 
 @bp_medidores.route('/listar', methods=['GET'])
 def listar_medidores():

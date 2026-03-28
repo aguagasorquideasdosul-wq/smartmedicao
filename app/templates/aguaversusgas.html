@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Scatter Água vs Gás</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { padding-top: 70px;}
+        /*body { padding: 30px; max-width: 800px; margin: auto; }*/
+        #scatterChart { background: #fff; }
+    </style>
+</head>
+<body>
+    {% include 'navbar.html' %}
+    <div class="hero" >
+    <div class="container"> 
+    <h2><i class="bi bi-receipt-cutoff"></i> Distribuição de Consumo de Água vs Gás</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
+    </div>
+    <form id="formScatter" class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label for="predio" class="form-label">Prédio</label>
+            <select id="predio" class="form-select" required>
+                <option value="">Selecione um Prédio</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label for="mesAno" class="form-label">Mês/Ano</label>
+            <input type="month" id="mesAno" class="form-control" required>
+        </div>
+        <div class="col-md-4 align-self-end">
+            <button type="submit" class="btn btn-primary w-100">Ver Scatter Água x Gás</button>
+        </div>
+    </form>
+    <div id="mensagem" class="mb-3"></div>
+    <canvas id="scatterChart" style="max-width: 100%; display:none;"></canvas>
+    <button id="btnImprimir" class="btn btn-blue-dark mt-3" style="display:none;">Imprimir Relatório</button>
+</div>
+</div>
+    <script>
+        // Carregar prédios no select
+        function carregarPredios() {
+            fetch("/api/predios/listar")
+                .then(r => r.json())
+                .then(predios => {
+                    const select = document.getElementById("predio");
+                    select.innerHTML = '<option value="">Selecione um Prédio</option>';
+                    predios.forEach(p => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.text = p.nome;
+                        select.appendChild(opt);
+                    });
+                });
+        }
+
+        document.getElementById("formScatter").addEventListener("submit", function(event) {
+            event.preventDefault();
+            const predioId = document.getElementById("predio").value;
+            const mesAno = document.getElementById("mesAno").value;
+            if (!predioId || !mesAno) {
+                document.getElementById("mensagem").innerText = "Preencha todos os campos.";
+                return;
+            }
+            document.getElementById("mensagem").innerText = "Carregando dados...";
+            fetch(`/api/relatorios/scatter_agua_gas?predio_id=${predioId}&mes_ano=${mesAno}`)
+                .then(r => r.json())
+                .then(data => {
+                    const pontos = data.agua.map((agua, i) => ({
+                        x: agua,
+                        y: data.gas[i],
+                        label: data.apartamentos[i]
+                    }));
+                    renderizarScatter(pontos);
+                    document.getElementById("mensagem").innerText = "Dados carregados com sucesso";
+                    document.getElementById("btnImprimir").style.display = "inline-block";
+                })
+                .catch(() => {
+                    document.getElementById("mensagem").innerText = "Erro ao carregar dados.";
+                    document.getElementById("btnImprimir").style.display = "none";
+                });
+        });
+
+        function renderizarScatter(pontos) {
+            const canvas = document.getElementById('scatterChart')
+            canvas.style.display = "block";
+            const ctx = canvas.getContext('2d');
+            if (window.scatterChart && typeof window.scatterChart.destroy === "function") {
+                window.scatterChart.destroy();
+            }
+
+            const predioSelect = document.getElementById("predio");
+            const predioNome = predioSelect.options[predioSelect.selectedIndex].text;
+            const mesAno = document.getElementById("mesAno").value;
+            // Linha de referência 45 graus
+            const max = Math.max(...pontos.map(p => Math.max(p.x, p.y)), 10);
+            window.scatterChart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: 'Apartamentos',
+                            data: pontos,
+                            backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                            pointRadius: 6,
+                            parsing: false
+                        },
+                        {
+                            label: 'Linha 45° (água = gás)',
+                            type: 'line',
+                            data: [
+                                {x: 0, y: 0},
+                                {x: max, y: max}
+                            ],
+                            borderColor: 'rgba(255,0,0,0.5)',
+                            borderWidth: 2,
+                            fill: false,
+                            pointRadius: 0,
+                            showLine: true
+                        }
+                    ]
+                },
+                options: {
+                    plugins: {                        
+                        title: {
+                            display: true,
+                            text: [
+                                `Distribuição de Consumo (Água vs Gás) - ${predioNome}`,
+                                mesAno ? `Referência: ${mesAno}` : ''
+                            ],
+                            color: '#0e3255', // cor clara para tema escuro
+                            font: { size: 22, weight: 'bold' },
+                            padding: { top: 10, bottom: 20 }
+                        },                    
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const p = context.raw;
+                                    return `${p.label}: Água=${p.x}, Gás=${p.y}`;
+                                }
+                            }
+                        },
+                        legend: { display: true }
+                    },
+                    scales: {
+                        x: { title: { display: true, text: 'Consumo de Água (m³)' }, beginAtZero: true },
+                        y: { title: { display: true, text: 'Consumo de Gás (m³)' }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // Inicializar a página carregando os prédios
+        carregarPredios();
+        document.getElementById("btnImprimir").addEventListener("click", function() {
+            window.print();
+        });
+    </script>
+</body>
+</html>

@@ -5,20 +5,27 @@
     <title>Tarifas Cadastradas</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <!--script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script-->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">    
     <style>
-        body { padding: 30px; max-width: 1100px; margin: auto; }
+        body { padding-top: 70px;}
+        /*body { padding: 30px; max-width: 1100px; margin: auto; }*/
     </style>
 </head>
 <body>
+    {% include 'navbar.html' %}
+    <div class="hero" >
+    <div class="container">
     <h2><i class="bi bi-cash-coin"></i> Tarifas Cadastradas</h2>
     <div class="d-flex justify-content-between mb-3">
-        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
         <button class="btn btn-primary" onclick="carregarTarifas()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
         <a href="/cadastro/tarifa" class="btn btn-success"><i class="bi bi-cash-coin"></i> Nova Tarifa</a>
     </div>
     <div id="mensagem" class="mb-3"></div>
+    <div class="relatorio-tabela" style="max-height: 480px; overflow-y: auto;">
     <table class="table table-striped">
         <thead>
             <tr>
@@ -35,7 +42,8 @@
         </thead>
         <tbody id="tabelaTarifas"></tbody>
     </table>
-
+    </div>
+    <button id="btnImprimir" class="btn btn-blue-dark mt-3" style="display:none;">Imprimir</button>
 <!-- Modal de confirmação de remoção -->
 <div class="modal fade" id="modalRemoverTarifa" tabindex="-1" aria-labelledby="modalRemoverTarifaLabel" aria-hidden="true">
     <div class="modal-dialog">
@@ -49,7 +57,7 @@
                 <div id="erroRemocaoTarifa" class="alert alert-danger d-none"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-blue-dark" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-danger" onclick="confirmarRemocaoTarifa()">Remover</button>
             </div>
         </div>
@@ -105,13 +113,15 @@
                 </div>
                 <div class="modal-footer">
                     <button type="submit" class="btn btn-primary">Salvar</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-blue-dark" data-bs-dismiss="modal">Cancelar</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
+</div>
+</div>
     <script>
         let idTarifaParaRemover = null;
 
@@ -171,6 +181,7 @@
                             </td>`;
                         tbody.appendChild(tr);
                     });
+                    document.getElementById("btnImprimir").style.display = "inline-block";
                 });
         }
 
@@ -227,7 +238,9 @@
                 carregarTarifas();
             });
         }
-        
+        document.getElementById("btnImprimir").addEventListener("click", function() {
+            window.print();
+        });        
         carregarTarifas();
     </script>
 </body>

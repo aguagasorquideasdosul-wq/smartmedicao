@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Histórico de Consumo</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { padding-top: 70px;}
+        @media print {
+            #chartConsumo, #chartValor, #chartDesconto {
+                display: block !important;
+                page-break-inside: avoid;
+                margin-bottom: 24px;
+            }
+            .table {
+                page-break-inside: avoid;
+            }
+            #galeriaMedicoes {
+                page-break-inside: avoid;
+            }
+            .btn, .navbar,  .d-flex { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    {% include 'navbar.html' %}
+    <div class="hero">
+    <div class="container">
+    <h2><i class="bi bi-graph-up"></i> Históricos de Consumos Individuais</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-blue-dark">Início</a>
+    </div>
+
+    <form id="formHistorico" class="mb-4">
+        <div class="mb-3">
+            <label for="predio" class="form-label">Prédio</label>
+            <select id="predio" class="form-select" required>
+                <option value="">Selecione um Prédio</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="apto" class="form-label">Apartamento</label>
+            <select id="apto" class="form-select" required>
+                <option value="">Selecione um Apartamento</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="tipo" class="form-label">Tipo</label>
+            <select id="tipo" class="form-select" required>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+                <option value="agua_gas">Água & Gás</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="periodo" class="form-label">Período</label>
+            <select id="periodo" class="form-select" required>
+                <option value="6">Últimos 6 meses</option>
+                <option value="12">Últimos 12 meses</option>
+                <option value="todos">Todos</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Ver histórico</button>
+    </form>
+
+    <div id="mensagem" class="mt-3"></div>
+    <div id="legendaLeituras" class="mb-2"></div>
+    <div id="graficosHistorico">
+        <canvas id="chartConsumo" style="max-width: 100%; display:none;"></canvas>
+        <canvas id="chartValor" style="max-width: 100%; display:none;"></canvas>
+        <canvas id="chartDesconto" style="max-width: 100%; display:none;"></canvas>
+    </div>
+    <div id="tabelaHistorico"></div>
+    <div id="galeriaMedicoes"></div>
+    <button id="btnImprimir" class="btn btn-blue-dark mt-3" style="display:none;">Imprimir Relatório</button>
+    </div>
+    </div>
+<script>
+let historicoData = null;
+
+let chartConsumo = null;
+let chartValor = null;
+let chartDesconto = null;
+
+function carregarPredios() {
+    fetch("/api/predios/listar")
+        .then(r => r.json())
+        .then(predios => {
+            const select = document.getElementById("predio");
+            select.innerHTML = '<option value="">Selecione um Prédio</option>';
+            predios.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.text = p.nome;
+                select.appendChild(opt);
+            });
+        });
+}
+
+function carregarAptos(predioId) {
+    fetch(`/api/apartamentos/listar?predio_id=${predioId}`)
+        .then(r => r.json())
+        .then(aptos => {
+            const select = document.getElementById("apto");
+            select.innerHTML = '<option value="">Selecione um Apartamento</option>';
+            aptos.forEach(a => {
+                const opt = document.createElement("option");
+                opt.value = a.id;
+                opt.text = a.nome_apto;
+                select.appendChild(opt);
+            });
+        });
+}
+document.getElementById("predio").addEventListener("change", function() {
+    carregarAptos(this.value);
+});
+
+document.getElementById("formHistorico").addEventListener("submit", function(event) {
+    event.preventDefault();
+    const aptoId = document.getElementById("apto").value;
+    const tipo = document.getElementById("tipo").value;
+    const periodo = document.getElementById("periodo").value;
+    document.getElementById("mensagem").innerText = "Carregando histórico...";
+    document.getElementById("legendaLeituras").innerText = "";
+    historicoData = null;
+
+    fetch(`/api/relatorios/historico_apto_completo?apto_id=${aptoId}`)
+        .then(r => r.json())
+        .then(data => {
+            historicoData = data;
+            renderizarGraficosCompletos(historicoData, periodo);
+            document.getElementById("mensagem").innerText = "Dados carregados com sucesso.";
+            document.getElementById("btnImprimir").style.display = "inline-block";
+            montarTabelaHistoricoCompleto(historicoData, periodo, tipo);
+            //montarGaleriaMedicoes(historicoData, periodo, aptoId, tipo);
+        })
+        .catch(() => {
+            document.getElementById("mensagem").innerText = "Erro ao carregar histórico.";
+            document.getElementById("btnImprimir").style.display = "none";
+        });
+
+});
+
+
+function renderizarGraficosCompletos(data, periodo) {
+    let labels = data.labels;
+    let agua = data.agua;
+    let gas = data.gas;
+    if (periodo !== "todos") {
+        const n = parseInt(periodo);
+        labels = labels.slice(-n);
+        // Slices para cada campo
+        Object.keys(agua).forEach(k => agua[k] = agua[k].slice(-n));
+        Object.keys(gas).forEach(k => gas[k] = gas[k].slice(-n));
+    }
+
+    // Pegue o nome do apartamento selecionado
+    const aptoSelect = document.getElementById("apto");
+    const aptoNome = aptoSelect.options[aptoSelect.selectedIndex].text;
+
+    const tipoSelect = document.getElementById("tipo");
+    const tipo = tipoSelect.value;
+    const tipoNome = tipoSelect.options[tipoSelect.selectedIndex].text;
+
+    // Limpa os gráficos
+    document.getElementById('chartConsumo').style.display = "none";
+    document.getElementById('chartValor').style.display = "none";
+    document.getElementById('chartDesconto').style.display = "none";
+
+    if (chartConsumo) { chartConsumo.destroy(); chartConsumo = null; }
+    if (chartValor) { chartValor.destroy(); chartValor = null; }
+    if (chartDesconto) { chartDesconto.destroy(); chartDesconto = null; }
+
+    dataset_consumo = []
+    dataset_valor = []
+    dataset_desconto = []
+
+    if (tipo === "agua" || tipo === "agua_gas") {
+        dataset_consumo.push({
+                    label: "Consumo Água (m³)",
+                    data: agua.consumo,
+                    borderColor: 'blue',
+                    backgroundColor: '#fff',
+                    fill: false
+                });
+        dataset_valor.push({
+                    label: "Valor Água (R$)",
+                    data: agua.valor,
+                    borderColor: 'green',
+                    backgroundColor: '#fff',
+                    fill: false
+                });
+    }
+    if (tipo === "gas" || tipo === "agua_gas") {
+        dataset_consumo.push({
+                    label: "Consumo Gás (m³)",
+                    data: gas.consumo,
+                    borderColor: 'orange',
+                    backgroundColor: '#fff',
+                    fill: false
+                });
+        dataset_valor.push({
+                    label: "Valor Gás (R$)",
+                    data: gas.valor,
+                    borderColor: 'darkred',
+                    backgroundColor: '#fff',
+                    fill: false
+                });
+    }
+
+    dataset_desconto.push({
+                    label: "Desconto Água (R$)",
+                    data: agua.desconto,
+                    borderColor: 'teal',
+                    backgroundColor: '#fff',
+                    fill: false
+                });
+    // Consumo Água & Gás
+    const canvasConsumo = document.getElementById('chartConsumo');
+    canvasConsumo.style.display = "block";
+    chartConsumo = new Chart(canvasConsumo.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: dataset_consumo
+        },
+        options: {
+            plugins: {
+                title: {
+                    display: true,
+                    text: `Histórico de Consumos (${tipoNome}) - ${aptoNome}`,
+                    color: '#0e3255',
+                    font: { size: 20, weight: 'bold' }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'Mês/Ano' } },
+                y: { title: { display: true, text: "Consumo (m³)" }}
+            }
+        }
+    });
+
+    // Valor Água & Gás
+    const canvasValor = document.getElementById('chartValor');
+    canvasValor.style.display = "block";
+    chartValor = new Chart(canvasValor.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: dataset_valor
+        },
+        options: {
+            plugins: {
+                title: {
+                    display: true,
+                    text: `Histórico de Valores Pagos (${tipoNome}) - ${aptoNome}`,
+                    color: '#0e3255',
+                    font: { size: 20, weight: 'bold' }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'Mês/Ano' } },
+                y: { title: { display: true, text: "Valor Pago (R$)" }}
+            }
+        }
+    });
+
+    if( tipo === "gas") {
+        // Se for só gás, não mostra o gráfico de desconto
+        return;
+    }
+    // Desconto Água & Gás
+    const canvasDesconto = document.getElementById('chartDesconto');
+    canvasDesconto.style.display = "block";
+    chartDesconto = new Chart(canvasDesconto.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: dataset_desconto
+        },
+        options: {
+            plugins: {
+                title: {
+                    display: true,
+                    text: `Histórico de Descontos (${tipoNome}) - ${aptoNome}`,
+                    color: '#0e3255',
+                    font: { size: 20, weight: 'bold' }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'Mês/Ano' } },
+                y: { title: { display: true, text: "Desconto (R$)" }}
+            }
+        }
+    });
+}
+
+function montarTabelaHistoricoCompleto(data, periodo, tipo) {
+    let labels = data.labels;
+    let agua = data.agua;
+    let gas = data.gas;
+    if (periodo !== "todos") {
+        const n = parseInt(periodo);
+        labels = labels.slice(-n);
+        Object.keys(agua).forEach(k => agua[k] = agua[k].slice(-n));
+        Object.keys(gas).forEach(k => gas[k] = gas[k].slice(-n));
+    }
+    let html = "";
+
+    if (tipo === "agua" || tipo === "agua_gas") {
+        html += `<h5 class="mt-4">Histórico de Água</h5>
+        <div class="relatorio-tabela" style="max-height: 480px; overflow-y: auto;">
+        <table class="table table-striped mt-2">
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Leitura Anterior</th>
+                <th>Leitura Atual</th>
+                <th>Consumo</th>
+                <th>Valor</th>
+                <th>Desconto</th>
+            </tr>
+        </thead>
+        <tbody>`;
+        for (let i = 0; i < labels.length; i++) {
+            html += `<tr>
+                <td>${labels[i]}</td>
+                <td>${agua.leitura_anterior[i] ?? '-'}</td>
+                <td>${agua.leitura_atual[i] ?? '-'}</td>
+                <td>${agua.consumo[i] ?? '-'}</td>
+                <td>${agua.valor[i] ?? '-'}</td>
+                <td>${agua.desconto[i] ?? '-'}</td>
+            </tr>`;
+        }
+        html += `</tbody></table></div>`;
+    }
+
+    if (tipo === "gas" || tipo === "agua_gas") {
+        html += `<h5 class="mt-4">Histórico de Gás</h5>
+        <div class="relatorio-tabela" style="max-height: 480px; overflow-y: auto;">
+        <table class="table table-striped mt-2">
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Leitura Anterior</th>
+                <th>Leitura Atual</th>
+                <th>Consumo</th>
+                <th>Valor</th>
+                <th>Desconto</th>
+            </tr>
+        </thead>
+        <tbody>`;
+        for (let i = 0; i < labels.length; i++) {
+            html += `<tr>
+                <td>${labels[i]}</td>
+                <td>${gas.leitura_anterior[i] ?? '-'}</td>
+                <td>${gas.leitura_atual[i] ?? '-'}</td>
+                <td>${gas.consumo[i] ?? '-'}</td>
+                <td>${gas.valor[i] ?? '-'}</td>
+                <td>${gas.desconto[i] ?? '-'}</td>
+            </tr>`;
+        }
+        html += `</tbody></table></div>`;
+    }
+
+    document.getElementById("tabelaHistorico").innerHTML = html;
+}
+
+function montarGaleriaMedicoes(data, periodo, aptoId, tipo) {
+    let labels = data.labels;
+    if (periodo !== "todos") {
+        const n = parseInt(periodo);
+        labels = labels.slice(-n);
+    }
+    let html = `<h5 class="mt-4">Fotos das medições (${tipo === "agua" ? "Água" : tipo === "gas" ? "Gás" : tipo})</h5><div class="row">`;
+    labels.forEach((mesAno, i) => {
+        // Ajuste o caminho conforme sua estrutura de imagens
+        let imgPath = `/static/img/medidores/${aptoId}_${tipo}_${mesAno}.jpg`;
+        html += `<div class="col-6 col-md-4 mb-3">
+            <img src="${imgPath}" alt="Medição ${mesAno}" class="img-fluid rounded shadow" onerror="this.style.display='none'">
+            <div class="text-center small">${mesAno}</div>
+        </div>`;
+    });
+    html += `</div>`;
+    document.getElementById("galeriaMedicoes").innerHTML += html;
+}
+
+carregarPredios();
+document.getElementById("btnImprimir").addEventListener("click", function() {
+    window.print();
+});
+</script>
+</body>
+</html>

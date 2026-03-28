@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Histórico de Consumo</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">    
+    <style>
+        body { padding-top: 70px;}
+        /*body { padding: 30px; max-width: 700px; margin: auto; }*/
+    </style>
+</head>
+<body>
+    {% include 'navbar.html' %}
+    <div class="hero" >
+    <div class="container"> 
+    <h2><i class="bi bi-graph-up"></i> Históricos de Consumos Individuais</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-blue-dark">Início</a>
+    </div>
+
+   <form id="formHistorico" class="mb-4">
+        <div class="mb-3">
+            <label for="predio" class="form-label">Prédio</label>
+            <select id="predio" class="form-select" required>
+                <option value="">Selecione um Prédio</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="apto" class="form-label">Apartamento</label>
+            <select id="apto" class="form-select" required>
+                <option value="">Selecione um Apartamento</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="tipo" class="form-label">Tipo</label>
+            <select id="tipo" class="form-select" required>
+                <option value="agua">Água</option>
+                <option value="gas">Gás</option>
+                <option value="agua_gas">Água & Gás</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="periodo" class="form-label">Período</label>
+             <select id="periodo" class="form-select" required>
+                <option value="6">Últimos 6 meses</option>
+                <option value="12">Últimos 12 meses</option>
+                <option value="todos">Todos</option>
+             </select>
+        </div>
+        <button type="submit"  class="btn btn-primary">Ver histórico</button>
+    </form>    
+
+    <div id="mensagem" class="mt-3"></div>
+    <div id="legendaLeituras" class="mb-2"></div>
+    <select id="tipoGrafico" class="form-select mb-2" style="display:none;">
+        <option value="consumos">Consumo (m³)</option>
+        <option value="valores">Valor Pago (R$)</option>
+        <option value="descontos">Desconto (R$)</option>
+    </select>
+    <canvas id="historicoChart" style="max-width: 100%; display:none;"></canvas>
+    <button id="btnImprimir" class="btn btn-blue-dark mt-3" style="display:none;">Imprimir Relatório</button>
+</div>
+</div>
+<script>
+let historicoData = null;
+
+function carregarPredios() {
+    fetch("/api/predios/listar")
+        .then(r => r.json())
+        .then(predios => {
+            const select = document.getElementById("predio");
+            select.innerHTML = '<option value="">Selecione um Prédio</option>';
+            predios.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.text = p.nome;
+                select.appendChild(opt);
+            });
+        });
+}
+
+
+function carregarAptos(predioId) {
+    fetch(`/api/apartamentos/listar?predio_id=${predioId}`)
+        .then(r => r.json())
+        .then(aptos => {
+            const select = document.getElementById("apto");
+            select.innerHTML = '<option value="">Selecione um Apartamento</option>';
+            aptos.forEach(a => {
+                const opt = document.createElement("option");
+                opt.value = a.id;
+                opt.text = a.nome_apto;
+                select.appendChild(opt);
+            });
+        });
+}
+document.getElementById("predio").addEventListener("change", function() {
+    carregarAptos(this.value);
+});
+
+document.getElementById("formHistorico").addEventListener("submit", function(event) {
+    event.preventDefault();
+    const aptoId = document.getElementById("apto").value;
+    const tipo = document.getElementById("tipo").value;
+    const periodo = document.getElementById("periodo").value;
+    document.getElementById("mensagem").innerText = "Carregando histórico...";
+    document.getElementById("legendaLeituras").innerText = "";
+    historicoData = null;
+
+    if (tipo === "agua_gas") {
+        document.getElementById("tipoGrafico").style.display = "none";
+        fetch(`/api/relatorios/historico_agua_gas?apto_id=${aptoId}`)
+            .then(r => r.json())
+            .then(data => {
+                historicoData = data;
+                let labels = data.labels;
+                let agua = data.consumo_agua;
+                let gas = data.consumo_gas;
+                if (periodo !== "todos") {
+                    const n = parseInt(periodo);
+                    labels = labels.slice(-n);
+                    agua = agua.slice(-n);
+                    gas = gas.slice(-n);
+                }
+                renderizarHistoricoAguaGas(labels, agua, gas);
+                document.getElementById("legendaLeituras").innerText =
+                    `Última leitura água: ${data.leitura_agua ?? '-'} | Última leitura gás: ${data.leitura_gas ?? '-'}`;
+                document.getElementById("mensagem").innerText = "";
+                document.getElementById("btnImprimir").style.display = "inline-block";
+            })
+            .catch(() => {
+                document.getElementById("mensagem").innerText = "Erro ao carregar histórico.";
+                document.getElementById("btnImprimir").style.display = "none";
+            });
+    } else {
+        document.getElementById("tipoGrafico").style.display = "";
+        fetch(`/api/relatorios/historico_apto?apto_id=${aptoId}&tipo=${tipo}`)
+            .then(r => r.json())
+            .then(data => {
+                historicoData = data;
+                console.log(historicoData);
+                atualizarGrafico();
+                document.getElementById("mensagem").innerText = "Dados carregados com sucesso.";
+                document.getElementById("btnImprimir").style.display = "inline-block";
+            })
+            .catch(() => {
+                document.getElementById("mensagem").innerText = "Erro ao carregar histórico.";
+                document.getElementById("btnImprimir").style.display = "none";
+            });
+    }
+});
+
+document.getElementById("tipoGrafico").addEventListener("change", atualizarGrafico);
+
+function atualizarGrafico() {
+    if (!historicoData) return;
+    const periodo = document.getElementById("periodo").value;
+    const tipoGrafico = document.getElementById("tipoGrafico").value;
+    let labels = historicoData.labels;
+    let values = historicoData[tipoGrafico] || [];
+    if (periodo !== "todos") {
+        const n = parseInt(periodo);
+        labels = labels.slice(-n);
+        values = values.slice(-n);
+    }
+    renderizarHistorico(labels, values, tipoGrafico);
+}
+
+function renderizarHistorico(labels, values, tipoGrafico) {
+    const canvas = document.getElementById('historicoChart');
+    canvas.style.display = "block";
+    const ctx = canvas.getContext('2d');
+    if (window.historicoChart && typeof window.historicoChart.destroy === "function") {
+        window.historicoChart.destroy();
+    }
+    // Pegue o nome do apartamento selecionado
+    const aptoSelect = document.getElementById("apto");
+    const aptoNome = aptoSelect.options[aptoSelect.selectedIndex].text;
+
+    const tipoSelect = document.getElementById("tipo");
+    const tipoNome = tipoSelect.options[tipoSelect.selectedIndex].text;
+
+    let label = "Consumo (m³)";
+    if (tipoGrafico === "valores") label = "Valor Pago (R$)";
+    if (tipoGrafico === "descontos") label = "Desconto (R$)";
+    window.historicoChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: label,
+                data: values,
+                borderColor: 'rgba(75, 192, 192, 1)',
+                backgroundColor: '#fff',
+                fill: false
+            }]
+        },
+        options: {
+            plugins: {
+                title: {
+                    display: true,
+                    text: `Histórico de Consumo (${tipoNome}) - ${aptoNome}`,
+                    color: '#0e3255', // cor clara para tema escuro
+                    font: { size: 22, weight: 'bold' },
+                    padding: { top: 10, bottom: 20 }
+                }
+            },
+            layout: {
+                padding: 10
+            },
+            scales: {
+                x: { title: { display: true, text: 'Mês/Ano' } },
+                y: { title: { display: true, text: label }, beginAtZero: true  }
+            }
+        }
+    });
+}
+
+function renderizarHistoricoAguaGas(labels, agua, gas) {
+    const canvas = document.getElementById('historicoChart');
+    canvas.style.display = "block";
+    const ctx = canvas.getContext('2d');
+    if (window.historicoChart && typeof window.historicoChart.destroy === "function") {
+        window.historicoChart.destroy();
+    }
+
+
+    // Pegue o nome do apartamento selecionado
+    const aptoSelect = document.getElementById("apto");
+    const aptoNome = aptoSelect.options[aptoSelect.selectedIndex].text;
+
+    const tipoSelect = document.getElementById("tipo");
+    const tipoNome = tipoSelect.options[tipoSelect.selectedIndex].text;
+
+
+    window.historicoChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Consumo Água (m³)',
+                    data: agua,
+                    borderColor: 'blue',
+                    fill: false
+                },
+                {
+                    label: 'Consumo Gás (m³)',
+                    data: gas,
+                    borderColor: 'orange',
+                    fill: false
+                }
+            ]
+        },
+        options: {
+            plugins: {
+                title: {
+                    display: true,
+                    text: `Histórico de Consumo (${tipoNome}) - ${aptoNome}`,
+                    color: '#0e3255', // cor clara para tema escuro
+                    font: { size: 22, weight: 'bold' },
+                    padding: { top: 10, bottom: 20 }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'Mês/Ano' } },
+                y: { title: { display: true, text: 'Consumo (m³)' }, beginAtZero: true }
+            }
+        }
+    });
+}
+
+carregarPredios();
+document.getElementById("btnImprimir").addEventListener("click", function() {
+    window.print();
+});
+</script>
+
+</body>
+</html>
+
+<!-- <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Histograma de Consumo</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { padding: 30px; max-width: 700px; margin: auto; }
+    </style>
+</head>
+<body>
+    <h2><i class="bi bi-bar-chart"></i> Histograma de Consumo</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
+    </div>
+
+<form id="formHistorico">
+    <select id="predio" required></select>
+    <select id="apto" required></select>
+    <select id="tipo" required>
+        <option value="agua">Água</option>
+        <option value="gas">Gás</option>
+        <option value="agua_gas">Água & Gás</option>
+    </select>
+    <select id="periodo">
+        <option value="6">Últimos 6 meses</option>
+        <option value="12">Últimos 12 meses</option>
+        <option value="todos">Todos</option>
+    </select>
+    <button type="submit">Ver histórico</button>
+</form>
+<div id="mensagem" class="mt-3"></div>
+<select id="tipoGrafico" class="form-select mb-2">
+    <option value="consumos">Consumo (m³)</option>
+    <option value="valores">Valor Pago (R$)</option>
+    <option value="descontos">Desconto (R$)</option>
+</select>
+
+<canvas id="historicoChart" style="max-width: 100%;"></canvas>
+<script>
+let historicoData = null;
+function carregarPredios() {
+    fetch("/api/predios/listar")
+        .then(r => r.json())
+        .then(predios => {
+            const select = document.getElementById("predio");
+            select.innerHTML = '<option value="">Selecione um Prédio</option>';
+            predios.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.text = p.nome;
+                select.appendChild(opt);
+            });
+        });
+}
+function carregarAptos(predioId) {
+    fetch(`/api/apartamentos/listar?predio_id=${predioId}`)
+        .then(r => r.json())
+        .then(aptos => {
+            const select = document.getElementById("apto");
+            select.innerHTML = '<option value="">Selecione um Apartamento</option>';
+            aptos.forEach(a => {
+                const opt = document.createElement("option");
+                opt.value = a.id;
+                opt.text = a.nome_apto;
+                select.appendChild(opt);
+            });
+        });
+}
+document.getElementById("predio").addEventListener("change", function() {
+    carregarAptos(this.value);
+});
+document.getElementById("formHistorico").addEventListener("submit", function(event) {
+    event.preventDefault();
+    const aptoId = document.getElementById("apto").value;
+    const tipo = document.getElementById("tipo").value;
+    const periodo = document.getElementById("periodo").value;
+    if (!aptoId || !tipo) {
+        document.getElementById("mensagem").innerText = "Preencha todos os campos.";
+        return;
+    }
+    document.getElementById("mensagem").innerText = "Carregando histórico...";
+    fetch(`/api/relatorios/historico_apto?apto_id=${aptoId}&tipo=${tipo}`)
+        .then(r => r.json())
+        .then(data => {
+            historicoData = data; // Salva para uso posterior
+            atualizarGrafico();
+            document.getElementById("mensagem").innerText = "";
+        })
+        .catch(() => {
+            document.getElementById("mensagem").innerText = "Erro ao carregar histórico.";
+        });
+});
+document.getElementById("tipoGrafico").addEventListener("change", atualizarGrafico);
+
+function atualizarGrafico() {
+    if (!historicoData) return;
+    const periodo = document.getElementById("periodo").value;
+    const tipoGrafico = document.getElementById("tipoGrafico").value;
+    let labels = historicoData.labels;
+    let values = historicoData[tipoGrafico] || [];
+    if (periodo !== "todos") {
+        const n = parseInt(periodo);
+        labels = labels.slice(-n);
+        values = values.slice(-n);
+    }
+    renderizarHistorico(labels, values, tipoGrafico);
+}
+
+function renderizarHistorico(labels, values, tipoGrafico) {
+    const canvas = document.getElementById('historicoChart');
+    const ctx = canvas.getContext('2d');
+    if (window.historicoChart && typeof window.historicoChart.destroy === "function") {
+        window.historicoChart.destroy();
+    }
+    let label = "Consumo (m³)";
+    if (tipoGrafico === "valores") label = "Valor Pago (R$)";
+    if (tipoGrafico === "descontos") label = "Desconto (R$)";
+    window.historicoChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: label,
+                data: values,
+                borderColor: 'rgba(75, 192, 192, 1)',
+                fill: false
+            }]
+        },
+        options: {
+            scales: {
+                x: { title: { display: true, text: 'Mês/Ano' } },
+                y: { title: { display: true, text: label }, beginAtZero: true }
+            }
+        }
+    });
+}
+carregarPredios();
+</script>
+</body>
+</html>         -->

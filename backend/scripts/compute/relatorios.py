@@ -1,13 +1,15 @@
 import sqlite3
 import json
 import os
+import io 
+import xlsxwriter  # Biblioteca para gerar arquivos XLS
 from datetime import datetime, timedelta
 
 from scripts.relatorios import relatorio_pdf 
 
 from config import DB_PATH
 
-def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None):
+def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
     """
     Gera o relatório para um apartamento específico ou para todos os apartamentos de um prédio.
     :param mes: Mês no formato YYYY-MM.
@@ -19,32 +21,29 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
-    template_path= get_template_path(cursor, id_predio, "unidade")
-
-    
+    template_path= get_template_path(cursor, id_predio, "unidade")   
 
     # Buscar dados do condomínio (uma vez, pois é igual para todas as unidades)
     dados_condo = buscar_dados_condominio(cursor, id_predio, tipo, mes)
     dados_condo = [str(valor) for valor in dados_condo]
 
     titulo = "DEMONSTRATIVO DE CONSUMO MENSAL DE ÁGUA E ESGOTO"
-    if tipo == "gas":
-        titulo = "DEMONSTRATIVO DE CONSUMO MENSAL DE GÁS"
 
     titulos_condo = ["Leitura Anterior", "Leitura Atual", "Consumo (m^3)", "Faturado (m^3)", "Saldo (m^3)", "Valor Faturado"]
     titulos_unidade = ["Leitura Anterior", "Leitura Atual", "Consumo", "Tarifa Base", "Desconto Tarifa", "Valor Final"]
-    notas = "- Tarifa Base: Valor da tarifa calculada pela tabela da CAGEPA.\n - Desconto Tarifa: Desconto mensal sobre a tarifa minima apurado para o mês.\n - Valor Final: valor a pagar. " \
+    notas = "- Tarifa Base: Valor da tarifa calculada pela tabela da CAGEPA.\n - Desconto Tarifa: Desconto mensal sobre a tarifa mínima da CAGEPA. O valor pode variar mês a mês pois depende do consumo global do prédio."
+
+    if tipo == "gas":
+        titulo = "DEMONSTRATIVO DE CONSUMO MENSAL DE GÁS"
+        titulos_condo = ["Leitura Anterior", "Leitura Atual", "Consumo (m^3)", "Faturado (m^3)",  "Valor Faturado", "Somatorio Consumos m^3"]
+        titulos_unidade = ["Leitura Anterior", "Leitura Atual", "Consumo", "Valor (m^3)", "Valor Total", ""]
+        notas = "- Valor (m^3): é o valor do m^3 de gás, calculado dividindo o valor total da fatura pelo Somatorio de Consumos de todos os medidores instalados."
+
 
     # Lista para armazenar os caminhos dos PDFs gerados
     arquivos_gerados = []
     nomes_relatorios = []
     
-    # print(f"[INFO] Template: {template_path}")      
-    # print(f"[INFO] Imagem: {image_path}")
-    # print(f"[INFO] Arquivo de saída: {outfile}")
-    # print(f"[INFO] Dados do condomínio: {dados_condo}") 
-
-
     if apto:
         # Gerar relatório para um apartamento específico
         try:
@@ -52,14 +51,14 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None):
                 # Buscar o template
             image_path = get_image_path(cursor, mes, id_predio, tipo, apto)
 
-            #outfile = os.path.join(os.path.dirname(__file__), "..", "relatorios", f"relatorio_{tipo}_{apto}_{mes}.pdf")
-
             dados_unidade = buscar_dados_unidade(cursor, id_predio, tipo, mes, apto)
             consumo_historico = buscar_ultimos_consumos(cursor, id_predio, tipo, apto, mes) 
             
             dados_unidade = [str(valor) for valor in dados_unidade]
-            observacoes ="NAda a dizer"
-
+            if dados_unidade[6] == "None":
+                dados_unidade[6] = ""
+            observacoes = dados_unidade[6] 
+            
             print(f"[INFO] Dados da unidade: {dados_unidade}")
             print(f"[INFO] Consumo histórico: {consumo_historico}")
 
@@ -71,6 +70,10 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None):
             print(f"[INFO] Relatório gerado para o apartamento {apto}")
         except ValueError as e:
             print(f"[ERRO] {e}")
+
+        # Atualizar progresso final
+        if callback:
+            callback(100)    
     else:
         # Buscar todos os apartamentos do prédio
         cursor.execute("""
@@ -93,7 +96,8 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None):
                     consumo_historico = buscar_ultimos_consumos(cursor, id_predio, tipo, nome_apto, mes) 
                     
                     dados_unidade = [str(valor) for valor in dados_unidade]
-                    observacoes ="Nada a dizer"
+                    if dados_unidade[6] == "None":
+                        dados_unidade[6] = ""
 
                     pdf_buffer = relatorio_pdf.generate_pdf( template_path, nome_apto, mes, 
                                        titulo, notas, observacoes, titulos_condo, titulos_unidade,
@@ -104,9 +108,10 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None):
                 except ValueError as e:
                     print(f"[ERRO] {e}")
 
-                # Calcular progresso e enviar atualização
+                # Calcular progresso e chamar o callback
                 progresso = int(((i + 1) / total_apartamentos) * 100)
-                #yield progresso, [], []
+                if callback:
+                    callback(progresso)
 
     conn.close()
     return arquivos_gerados, nomes_relatorios  # Finalizar com 100%
@@ -280,7 +285,7 @@ def get_template_path(cursor, predio_id, categoria):
 
     # Caminho completo do template
     template_path = os.path.join(base_templates_path, template_name)
-
+    print("path encontrado:", template_path)
     if os.path.exists(template_path):
         return template_path
     else:
@@ -329,3 +334,439 @@ def get_image_path(cursor, mes, predio_id, tipo, apto):
 
     print(f"[INFO] Nenhuma imagem encontrada para o apartamento {apto} na pasta {pasta_tipo}.")
     return None
+
+def coletar_dados_relatorio_global(mes, id_predio, tipo):
+    """
+    Coleta e retorna os dados necessários para o relatório global como dict.
+    Reutilizável tanto para a geração de XLS quanto para visualização em JSON.
+    """
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+
+    try:
+        # Buscar dados das unidades consumidoras
+        print(f"[INFO] Buscando dados das unidades consumidoras para o prédio {id_predio}, mês {mes}, tipo {tipo}.")
+        unidades = buscar_dados_unidades_global(cursor, id_predio, tipo, mes)
+
+        if not unidades:
+            raise ValueError(f"Nenhum dado encontrado para o prédio {id_predio}, tipo {tipo}, mês {mes}.")
+
+        # Buscar informações do condomínio
+        cursor.execute("""
+            SELECT nome, sindico
+            FROM predios
+            WHERE id = ?
+        """, (id_predio,))
+        resultado = cursor.fetchone()
+        if not resultado:
+            raise ValueError(f"Nenhum dado encontrado para o prédio {id_predio}.")
+        nome_predio, sindico = resultado
+
+
+
+        # Buscar faixas tarifárias
+        cursor.execute("""
+            SELECT faixa_inicio, faixa_fim, preco
+            FROM tarifas
+            WHERE predio_id = ? AND tipo = ? AND data_inicio <= ? AND (data_fim IS NULL OR data_fim >= ?)
+            ORDER BY faixa_inicio
+        """, (id_predio, tipo, mes, mes))
+        tarifas = [{"faixa_inicio": row[0], "faixa_fim": row[1], "preco": row[2]} for row in cursor.fetchall()]
+
+        # Calcular o desconto da tarifa mínima (se aplicável)
+        desconto_tarifa_minima = unidades[0]["desconto"] if unidades and "desconto" in unidades[0] else None
+
+        # Calcular o valor do m³ (apenas para gás)
+        preco_m3 = None
+        if tipo == "gas":
+            consumo_total = sum(u["consumo"] for u in unidades)
+            fatura_total = buscar_fatura(cursor, id_predio, tipo, mes)
+            if consumo_total > 0 and fatura_total is not None:
+                preco_m3 = round(fatura_total / consumo_total, 4)
+
+        # Determinar o método tarifário
+        metodo_tarifario = "Tarifa Mínima" if tipo == "agua" and desconto_tarifa_minima else "Faixa Linear"
+
+        # Consumo total das unidades
+        consumo_total_unidades = sum(u["consumo"] for u in unidades)
+
+        # Buscar dados da fatura da concessionária (os 6 últimos campos)
+        cursor.execute("""
+            SELECT leitura_anterior, leitura_atual, volume_faturado, valor_total, volume_residual
+            FROM contas_prediais
+            WHERE predio_id = ? AND tipo = ? AND mes_ano <= ?
+            ORDER BY mes_ano DESC
+            LIMIT 5
+        """, (id_predio, tipo, mes))
+        fatura_concessionaria = cursor.fetchall()
+
+        dados_condominio = {
+            "nome": nome_predio,
+            "sindico": sindico,
+            "data": mes,
+            "fatura_concessionaria": fatura_concessionaria,
+            "consumo_total_unidades": consumo_total_unidades
+        }
+
+        # Configurar os títulos das colunas
+        titulos = ["Unidade", "Leitura Anterior", "Leitura Atual", "Consumo", "Valor", "Desconto"]
+
+        return {
+            "unidades": unidades,
+            "dados_condominio": dados_condominio,
+            "tarifas": tarifas,
+            "desconto_tarifa_minima": desconto_tarifa_minima,
+            "preco_m3": preco_m3,
+            "metodo_tarifario": metodo_tarifario,
+            "consumo_total_unidades": consumo_total_unidades,
+            "titulos": titulos,
+            "tipo_relatorio": f"Consumo de {tipo.capitalize()}"
+        }
+    except Exception as e:
+        print(f"[ERRO] Erro ao coletar dados do relatório global: {e}")
+        raise e
+    
+    finally:
+        conn.close()
+
+def gerar_relatorio_global(mes, id_predio, tipo, callback=None):
+    """
+    Gera o relatório global do prédio em formato XLS reusando coletar_dados_relatorio_global.
+    
+    """
+    try:   
+        # coletar dados
+        dados = coletar_dados_relatorio_global(mes, id_predio, tipo)
+
+        unidades = dados["unidades"]
+        titulos = dados["titulos"]
+        dados_condominio = dados["dados_condominio"]
+        tarifas = dados["tarifas"]
+        desconto_tarifa_minima = dados["desconto_tarifa_minima"]
+        preco_m3 = dados["preco_m3"]
+        tipo_relatorio = dados["tipo_relatorio"]
+        metodo_tarifario = dados["metodo_tarifario"]        
+
+        # Gerar o arquivo XLS
+        print(f"[INFO] Gerando o relatório global em XLS.")
+        xls_buffer = gerar_relatorio_xls(
+            unidades,
+            titulos,
+            dados_condominio,
+            tarifas,
+            desconto_tarifa_minima=desconto_tarifa_minima,
+            preco_m3=preco_m3,
+            tipo_relatorio=f"Consumo de {tipo.capitalize()}",
+            metodo_tarifario=metodo_tarifario
+        )
+
+        # Retornar o buffer do arquivo XLS
+        return xls_buffer
+
+    except Exception as e:
+        print(f"[ERRO] Erro ao gerar o relatório global: {e}")
+        raise e
+
+    # finally:
+    #     conn.close()
+
+def buscar_fatura(cursor, id_predio, tipo, mes):
+    """
+    Busca o valor total da fatura predial no banco de dados.
+    :param cursor: Cursor do banco de dados.
+    :param id_predio: ID do prédio.
+    :param tipo: Tipo de conta ('agua' ou 'gas').
+    :param mes: Mês no formato YYYY-MM.
+    :return: Valor total da fatura ou None se não encontrado.
+    """
+    cursor.execute("""
+        SELECT valor_total
+        FROM contas_prediais
+        WHERE predio_id = ? AND tipo = ? AND mes_ano = ?
+    """, (id_predio, tipo, mes))
+    resultado = cursor.fetchone()
+
+    if resultado:
+        return resultado[0]  # Retorna o valor total da fatura
+    else:
+        print(f"[ERRO] Fatura predial não encontrada para o prédio {id_predio}, tipo {tipo}, mês {mes}.")
+        return None
+
+# def gerar_relatorio_global(mes, id_predio, tipo, callback=None):
+#     """
+#     Gera o relatório global do prédio em formato XLS.
+#     :param mes: Mês no formato YYYY-MM.
+#     :param id_predio: ID do prédio.
+#     :param tipo: Tipo de conta ('agua' ou 'gas').
+#     :param callback: Função de callback para atualizar o progresso.
+#     :return: Buffer do arquivo XLS gerado.
+#     """
+#     conn = sqlite3.connect(DB_PATH)
+#     cursor = conn.cursor()
+
+#     try:
+#         # Buscar dados das unidades consumidoras
+#         print(f"[INFO] Buscando dados das unidades consumidoras para o prédio {id_predio}, mês {mes}, tipo {tipo}.")
+#         unidades = buscar_dados_unidades_global(cursor, id_predio, tipo, mes)
+
+#         if not unidades:
+#             raise ValueError(f"Nenhum dado encontrado para o prédio {id_predio}, tipo {tipo}, mês {mes}.")
+
+#         # Configurar os títulos das colunas
+#         titulos = ["Unidade", "Leitura Anterior", "Leitura Atual", "Consumo", "Valor", "Desconto"]
+
+#         min = unidades[0]["desconto"] if unidades[0]["desconto"] else 0
+#         # Gerar o arquivo XLS
+#         print(f"[INFO] Gerando o relatório global em XLS.")
+#         xls_buffer = gerar_relatorio_xls(unidades, titulos, desconto_tarifa_minima=min, preco_m3=None)
+
+#         # Retornar o buffer do arquivo XLS
+#         return xls_buffer
+
+#     except Exception as e:
+#         print(f"[ERRO] Erro ao gerar o relatório global: {e}")
+#         raise e
+
+#     finally:
+#         conn.close()
+
+def buscar_dados_unidades_global(cursor, id_predio, tipo, mes):
+    """
+    Busca os dados de todas as unidades consumidoras do prédio.
+    :param cursor: Cursor do banco de dados.
+    :param id_predio: ID do prédio.
+    :param tipo: Tipo de conta ('agua' ou 'gas').
+    :param mes: Mês no formato YYYY-MM.
+    :return: Lista de dicionários com os dados das unidades.
+    """
+    cursor.execute("""
+        SELECT 
+            a.nome_apto AS unidade,
+            c.leitura_anterior,
+            c.leitura_atual,
+            c.consumo,
+            ct.valor AS valor,
+            ct.desconto AS desconto
+        FROM consumos c
+        JOIN consumo_tarifas ct ON c.id = ct.consumo_id
+        JOIN apartamentos a ON a.id = c.apto_id
+        WHERE a.predio_id = ? AND c.tipo = ? AND c.mes_ano = ?
+        ORDER BY a.nome_apto
+    """, (id_predio, tipo, mes))
+    resultados = cursor.fetchall()
+
+    unidades = []
+    for unidade, leitura_anterior, leitura_atual, consumo, valor, desconto in resultados:
+        unidades.append({
+            "unidade": unidade,
+            "leitura_anterior": leitura_anterior,
+            "leitura_atual": leitura_atual,
+            "consumo": consumo,
+            "valor": valor,
+            "desconto": desconto
+        })
+
+    return unidades
+
+def gerar_relatorio_xls(unidades, titulos, dados_condominio, tarifas, desconto_tarifa_minima=None, preco_m3=None, tipo_relatorio=None, metodo_tarifario=None):
+    """
+    Gera um arquivo XLS com os dados das unidades consumidoras, informações do condomínio e tabela tarifária.
+    :param unidades: Lista de dicionários com os dados das unidades.
+    :param titulos: Lista de títulos das colunas.
+    :param dados_condominio: Dicionário com informações do condomínio (nome, síndico, data).
+    :param tarifas: Lista de dicionários com as faixas tarifárias (faixa e valor).
+    :param desconto_tarifa_minima: Valor do desconto da tarifa mínima (opcional).
+    :param preco_m3: Valor do m³ (opcional, para gás).
+    :param tipo_relatorio: Tipo de relatório (ex.: "Consumo de Água" ou "Consumo de Gás").
+    :param metodo_tarifario: Método tarifário vigente (ex.: "Tarifa Mínima" ou "Faixa Linear").
+    :return: Buffer do arquivo XLS gerado.
+    """
+    output = io.BytesIO()
+    workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+    worksheet = workbook.add_worksheet("Relatório Global")
+
+    # Formatação
+    bold = workbook.add_format({'bold': True})
+    currency_format = workbook.add_format({'num_format': 'R$ #,##0.00'})
+    title_format = workbook.add_format({'bold': True, 'font_size': 14})
+    border_format = workbook.add_format({'border': 2})  # Formato com bordas
+    border_currency_format = workbook.add_format({'border': 2, 'num_format': 'R$ #,##0.00'})  # Bordas + formato de moeda
+    bold_border = workbook.add_format({'bold': True, 'border': 2})  # Formato negrito com bordas
+    border_currency_format_bold = workbook.add_format({'bold': True, 'border': 2, 'num_format': 'R$ #,##0.00'})
+
+    # Formato com bordas externas
+    merged_border_format = workbook.add_format({'border': 2, 'align': 'center', 'valign': 'vcenter'})
+    merged_border_format_bold = workbook.add_format({'bold': True, 'border': 2, 'align': 'center', 'valign': 'vcenter'})
+
+    # Ajustar largura das colunas
+    worksheet.set_column(0, 0, 12)  # Coluna "Unidade"
+    worksheet.set_column(1, 2, 12)  # Colunas "Leitura Anterior" e "Leitura Atual"
+    worksheet.set_column(3, 3, 12)  # Coluna "Consumo"
+    worksheet.set_column(4, 4, 12)  # Coluna "Valor"
+    worksheet.set_column(5, 5, 12)  # Coluna "Desconto"
+
+    # Adicionar título
+    row = 0
+    worksheet.merge_range(row, 0, row, 5, f"Relatório Condominal de {tipo_relatorio}", title_format)
+    row += 2
+
+    # Adicionar informações do condomínio
+    worksheet.write(row, 0, "Condomínio:", bold)
+    worksheet.write(row, 2, dados_condominio.get("nome", ""))
+    row += 1
+
+    worksheet.write(row, 0, "Síndico:", bold)
+    worksheet.write(row, 2, dados_condominio.get("sindico", ""))
+    row += 1
+
+    worksheet.write(row, 0, "Data:", bold)
+    worksheet.write(row, 2, dados_condominio.get("data", ""))
+    row += 2
+
+    # Adicionar informações do relatório
+    worksheet.write(row, 0, "Tipo de Relatório:", bold)
+    worksheet.write(row, 2, tipo_relatorio)
+    row += 1
+
+    worksheet.write(row, 0, "Método Tarifário:", bold)
+    worksheet.write(row, 2, metodo_tarifario)
+    row += 1
+
+    if desconto_tarifa_minima is not None:
+        worksheet.write(row, 0, "Desconto Tarifa Mínima:", bold)
+        worksheet.write(row, 2, desconto_tarifa_minima, currency_format)
+        row += 1
+
+    if preco_m3 is not None:
+        worksheet.write(row, 0, "Valor do m³:", bold)
+        worksheet.write(row, 2, preco_m3, currency_format)
+        row += 1
+
+    # Adicionar tabela tarifária
+    row += 2
+    worksheet.merge_range(row, 0, row, 2, "Tabela Tarifária da Concessionária", merged_border_format_bold)
+    row += 1
+    worksheet.merge_range(row, 0, row, 1, "Faixa", merged_border_format_bold)
+    #worksheet.write(row, 0, "Faixa", bold_border)
+    worksheet.write(row, 2, "Valor", bold_border)
+    for tarifa in tarifas:
+        row += 1
+        worksheet.merge_range(row, 0, row, 1, f"{tarifa['faixa_inicio']} - {tarifa['faixa_fim']}", merged_border_format)
+        worksheet.write(row, 2, tarifa['preco'], border_currency_format)
+
+    # --- Quadro de Informações de Consumo da Concessionária ---
+    row += 2
+    worksheet.merge_range(row, 0, row, 3, "Informações de Consumo da Concessionária", merged_border_format_bold)
+    row += 1
+
+    # Pegue os dados da fatura (pega o primeiro registro, que é o mês mais recente)
+    fatura = dados_condominio.get("fatura_concessionaria", [])
+    if fatura:
+        fatura = fatura[0]  # (leitura_anterior, leitura_atual, volume_faturado, valor_total, volume_residual)
+        labels = [
+            ("Leitura Anterior", fatura[0]),
+            ("Leitura Atual", fatura[1]),
+            ("Volume Faturado m^3", fatura[2]),
+            ("Volume Residual m^3", fatura[4]),
+            ("Valor Total R$", fatura[3]),
+        ]
+        for label, valor in labels:
+            worksheet.merge_range(row, 0, row, 2, label, merged_border_format_bold)
+            worksheet.write(row, 3, valor, border_format)
+            row += 1
+    else:
+        worksheet.merge_range(row, 0, row, 3, "Sem dados de fatura da concessionária", merged_border_format)
+
+    # --- Quadro de Consumo Total dos Medidores Individuais ---
+    row += 1
+    worksheet.merge_range(row, 0, row, 2, "Consumo total dos medidores individuais", merged_border_format_bold)
+    worksheet.write(row, 3, dados_condominio.get("consumo_total_unidades", ""), border_format)
+    row += 2
+
+
+    # Escrever os títulos das colunas
+    for col, titulo in enumerate(titulos):
+        worksheet.write(row, col, titulo, bold_border)
+
+    # Escrever os dados das unidades
+    consumo_total = 0
+    valor_total = 0
+    desconto_total = 0
+    for unidade in unidades:
+        row += 1
+        worksheet.write(row, 0, unidade["unidade"], border_format)
+        worksheet.write(row, 1, unidade["leitura_anterior"], border_format)
+        worksheet.write(row, 2, unidade["leitura_atual"], border_format)
+        worksheet.write(row, 3, unidade["consumo"], border_format)
+        worksheet.write(row, 4, unidade["valor"], border_currency_format)
+        worksheet.write(row, 5, unidade["desconto"], border_currency_format)
+
+        # Somar os totais
+        consumo_total += unidade["consumo"]
+        valor_total += unidade["valor"]
+        desconto_total += unidade["desconto"]
+
+    # Adicionar linha de totais
+    row += 1
+    worksheet.write(row, 0, "Totais", bold_border)
+    worksheet.write(row, 1, "", bold_border)
+    worksheet.write(row, 2, "", bold_border)
+    worksheet.write(row, 3, consumo_total, bold_border)
+    worksheet.write(row, 4, valor_total, border_currency_format_bold)
+    worksheet.write(row, 5, desconto_total, border_currency_format_bold)
+
+    # Fechar o workbook
+    workbook.close()
+    output.seek(0)
+    return output
+
+# def gerar_relatorio_xls(unidades, titulos, desconto_tarifa_minima=None, preco_m3=None):
+#     """
+#     Gera um arquivo XLS com os dados das unidades consumidoras.
+#     :param unidades: Lista de dicionários com os dados das unidades.
+#     :param titulos: Lista de títulos das colunas.
+#     :param desconto_tarifa_minima: Valor do desconto da tarifa mínima (opcional).
+#     :param preco_m3: Valor do m³ (opcional, para gás).
+#     :return: Buffer do arquivo XLS gerado.
+#     """
+#     output = io.BytesIO()
+#     workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+#     worksheet = workbook.add_worksheet("Relatório Global")
+
+#     # Formatação
+#     bold = workbook.add_format({'bold': True})
+#     currency_format = workbook.add_format({'num_format': 'R$ #,##0.00'})
+
+#     # Adicionar informações adicionais no topo
+#     row = 0
+#     if desconto_tarifa_minima is not None:
+#         worksheet.write(row, 0, "Desconto Tarifa Mínima:", bold)
+#         worksheet.write(row, 1, desconto_tarifa_minima, currency_format)
+#         row += 1
+
+#     if preco_m3 is not None:
+#         worksheet.write(row, 0, "Valor do m³:", bold)
+#         worksheet.write(row, 1, preco_m3, currency_format)
+#         row += 1
+
+#     # Adicionar uma linha em branco antes da tabela
+#     row += 1
+
+#     # Escrever os títulos das colunas
+#     for col, titulo in enumerate(titulos):
+#         worksheet.write(row, col, titulo, bold)
+
+#     # Escrever os dados das unidades
+#     for unidade in unidades:
+#         row += 1
+#         worksheet.write(row, 0, unidade["unidade"])
+#         worksheet.write(row, 1, unidade["leitura_anterior"])
+#         worksheet.write(row, 2, unidade["leitura_atual"])
+#         worksheet.write(row, 3, unidade["consumo"])
+#         worksheet.write(row, 4, unidade["valor"], currency_format)
+#         worksheet.write(row, 5, unidade["desconto"], currency_format)
+
+#     # Fechar o workbook
+#     workbook.close()
+#     output.seek(0)
+#     return output

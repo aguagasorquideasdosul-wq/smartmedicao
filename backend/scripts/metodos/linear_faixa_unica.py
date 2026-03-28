@@ -5,6 +5,7 @@
 Aplica uma tarifa linear para gás: divide o valor total da fatura pelo consumo total do prédio
 para obter o valor por metro cúbico. Em seguida, aplica esse valor proporcionalmente a cada unidade.
 """
+import json 
 
 def buscar_fatura(cursor, predio_id, tipo, mes):
     cursor.execute("""
@@ -45,9 +46,12 @@ def aplicar(cursor, predio_id, tipo, mes, parametros):
 
     for consumo_id, nome_apto, apto_id, consumo in consumos:
         valor = round(preco_unitario * consumo, 2)
+        detalhe_json = json.dumps({
+            "preco_unitario": preco_unitario,
+            "valor_final": valor
+        })
         cursor.execute("""
-            UPDATE consumos
-            SET valor = ?, desconto = 0, metodo_tarifario = ?
-            WHERE id = ?
-        """, (valor, "linear_faixa_unica", consumo_id))
+            INSERT OR REPLACE INTO consumo_tarifas (consumo_id, metodo, valor, desconto, detalhe_json)
+            VALUES (?, ?, ?, ?, ?)
+        """, (consumo_id, "linear_faixa_unica", valor, 0, detalhe_json))
         print(f"[OK] {nome_apto}: {consumo:.2f} m³ → R$ {valor:.2f}")

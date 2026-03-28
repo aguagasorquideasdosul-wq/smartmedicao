@@ -1,0 +1,376 @@
+  :root {
+    --bg: #0b1020;
+    --card: #0f1630;
+    --soft: #172044;
+    --text: #e9ecf5;
+    --muted: #b7bed6;
+    --accent: #4cd4a0;
+    --accent-2: #52a8ff;
+  }
+  body {
+    background: linear-gradient(180deg, var(--bg), #0c1226);
+    color: var(--text);
+    font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  }
+
+
+
+
+ /* .navbar, .navbar-nav, .dropdown-menu {
+    background: #0b1020cc !important;
+    border-bottom: 1px solid #1b264d;
+  }*/
+  .navbar { background: #0b1020 !important; border-bottom: 1px solid #1b264d !important; } /* mantemos só na barra inteira */
+  .navbar-nav {background: #0b1020 !important;  border-bottom: 0 !important; }  
+  .dropdown-menu {
+      background: #0b1020 !important;
+      border-bottom: 1px solid #1b264d;
+    }
+
+ 
+
+  /* Evita qualquer “underline” visual causado por foco/hover no link */
+  .navbar .nav-link {
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .navbar-brand, .nav-link, .dropdown-item {
+    color: var(--text) !important;
+  }
+  .navbar-brand {
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+   .nav-link.active, .nav-link:focus, .nav-link:hover
+   {
+    color: var(--accent) !important;
+    background: #172044 !important;
+    border-color: #2a366b;
+    border-radius: .6rem;
+   }
+
+
+  .dropdown-item.active, .dropdown-item:focus, .dropdown-item:hover {
+    color: var(--accent) !important;
+    background: #172044 !important;
+  }
+  .dropdown-menu {
+    border-radius: 12px;
+    border: 1px solid #1b264d;
+    box-shadow: 0 10px 30px #0004;
+  }
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  h1, h2, h3, h4, h5 {
+    color: var(--text);
+    font-weight: 900;
+  }
+  .lead, .section-title, p, .dropdown-header {
+    color: var(--muted);
+  }
+  .card, .modal-content {
+    background: var(--card) !important;
+    color: var(--text) !important;
+    border: 1px solid #1b264d !important;
+    border-radius: 18px !important;
+    box-shadow: 0 10px 30px #0004;
+  }
+  .btn-primary, .btn-success, .btn-info {
+    background: var(--accent) !important;
+    color: #0a0f1f !important;
+    border: none;
+    font-weight: 600;
+    border-radius: 14px;
+    transition: .2s;
+  }
+  .btn-primary:hover, .btn-success:hover, .btn-info:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .btn-outline-primary, .btn-outline-success, .btn-outline-info {
+    background: transparent !important;
+    border: 1px solid #2a366b !important;
+    color: var(--text) !important;
+  }
+  .btn-outline-primary:hover, .btn-outline-success:hover, .btn-outline-info:hover {
+    background: var(--accent-2) !important;
+    color: #0a0f1f !important;
+  }
+  .btn-blue-dark {
+      background: #284768 !important; /* azul escuro acinzentado */
+      color: #fff !important;
+      border: none;
+      font-weight: 600;
+      border-radius: 14px;
+      /*padding: 14px 22px;*/
+      letter-spacing: .2px;
+      transition: .2s ease;
+      display: inline-block;
+  }
+  .btn-blue-dark:hover {
+      background: #204264 !important;
+      color: #fff !important;
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+  }
+
+  /* Badge estilo template */
+  .badge {
+    background: #0e1733;
+    border: 1px solid #1c2b62;
+    border-radius: 999px;
+    color: #c9d3f3;
+    font-size: 13px;
+    padding: 8px 12px;
+  }
+  /* Ajuste para imagens */
+  img {
+    filter: drop-shadow(0 2px 8px #0006);
+    border-radius: 12px;
+  }
+  /* Scrollbar escura */
+  ::-webkit-scrollbar {
+    width: 10px;
+    background: #121a38;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1b264d;
+    border-radius: 8px;
+  }
+  .text-muted {
+    color: #b7fffa !important; /* Escolha um tom claro, azul ou verde suave */
+ }
+
+#historicoChart,
+#chartConsumo,
+#chartValor,
+#chartDesconto {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px #0002;
+    margin-bottom: 32px;
+}
+
+ #histogramaChart {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px #0002;
+}
+
+/* --- HERO em tela cheia no tema escuro --- */
+.hero {
+  min-height: calc(100dvh - 70px); /* 70px = padding-top do <body> para navbar fixa */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 0;
+  border-bottom: 0; /* remove a borda para não “emendar” seções */
+  background:
+    radial-gradient(1000px 500px at 20% -20%, #1a2450aa, transparent 60%),
+    radial-gradient(700px 400px at 80% 20%, #10305aaa, transparent 60%);
+}
+
+.hero .lead { margin: 0 auto; }
+
+/*.hero{padding:72px 0 48px;border-bottom:1px solid #121a38;background:
+    radial-gradient(1000px 500px at 20% -20%, #1a2450aa, transparent 60%),
+    radial-gradient(700px 400px at 80% 20%, #10305aaa, transparent 60%);}*/
+.hero h1{font-size:40px;line-height:1.1;margin:0 0 16px;font-weight:900}
+.hero p{font-size:18px;color:var(--muted);max-width:720px}
+
+/* altura da navbar (alinha com body { padding-top: 70px }) */
+:root { --nav-h: 70px; }
+
+/* 1) tira a borda de dentro da navbar */
+.navbar {
+  border-bottom: 0 !important;
+  min-height: var(--nav-h);
+}
+
+/* 2) desenha a linha *fora* da navbar, exatamente na divisão */
+.navbar::after {
+  content: "";
+  position: fixed;
+  top: var(--nav-h);
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #1b264d;        /* mesma cor que você já usa */
+  pointer-events: none;        /* não interfere em cliques */
+  z-index: 900;               /* abaixo de dropdowns/menus */
+}
+
+/**/
+/* --- aparência "pill" para links do navbar --- */
+/*
+:root { --accent: var(--accent, #6ea8fe); } 
+
+.navbar .navbar-nav { gap: .5rem; }
+
+.navbar .nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: .45rem .9rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;             
+  transition: background .2s, border-color .2s, color .2s, box-shadow .2s;
+}*/
+
+/* estados: hover, foco, ativo e dropdown aberto */
+/* .navbar .nav-link:hover,
+.navbar .nav-link:focus,
+.navbar .nav-link.active,
+.navbar .nav-link[aria-expanded="true"] {
+  color: var(--accent) !important;
+  background: #172044 !important;     
+  border-color: #2a366b;              
+  box-shadow: 0 6px 18px #0006, inset 0 0 0 1px rgba(110,168,254,.15);
+  text-decoration: none;
+}
+
+
+.navbar .nav-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(110,168,254,.35);
+}
+
+
+.navbar .dropdown-menu {
+  padding: .5rem;
+  background: #0b1020cc !important;
+  border: 1px solid #1b264d !important;
+  box-shadow: 0 12px 32px #0006 !important;
+  backdrop-filter: blur(4px);
+}
+
+.navbar .dropdown-item {
+  border-radius: .6rem;
+  border: 1px solid transparent;
+  margin: 2px 4px;                    
+  padding: .5rem .75rem;
+  transition: background .2s, border-color .2s, color .2s, box-shadow .2s;
+}
+
+.navbar .dropdown-item:hover,
+.navbar .dropdown-item:focus,
+.navbar .dropdown-item.active {
+  color: var(--accent) !important;
+  background: #172044 !important;
+  border-color: #2a366b;
+  box-shadow: inset 0 0 0 1px rgba(110,168,254,.15);
+}
+
+
+.navbar .nav-link { border-bottom: 0 !important; box-shadow: none; }
+ */
+
+/**/
+
+/* Tabela escura e harmonizada com o tema */
+.table {
+    background-color: var(--card) !important;
+    color: var(--text) !important;
+    border-color: #232b45 !important;
+}
+.table th, .table td {
+    background-color: transparent !important;
+    color: var(--text) !important;
+    border-color: #232b45 !important;
+    vertical-align: middle;
+}
+.table-striped > tbody > tr:nth-of-type(odd) {
+    background-color: #18213b !important; /* tom escuro neutro */
+}
+.table-striped > tbody > tr:nth-of-type(even) {
+    background-color: var(--card) !important;
+}
+.table thead {
+    background-color: #121a38 !important;
+    color: #b7bed6 !important;
+    border-bottom: 2px solid #232b45 !important;
+}
+.table-hover > tbody > tr:hover {
+    background-color: #22305a !important;
+}
+
+
+/**/
+/* Inputs, selects e textareas com fundo cinza claro e texto escuro */
+.form-control,
+.form-select,
+input[type="text"],
+input[type="email"],
+input[type="number"],
+input[type="password"],
+input[type="month"],
+input[type="date"],
+textarea {
+    background-color: #a5aed3 !important;   /* cinza claro */
+    color: #181c22 !important;              /* texto escuro */
+    border: 1.5px solid #7d89b0 !important; /* borda azulada suave */
+    border-radius: 10px;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.form-control:focus,
+.form-select:focus,
+input:focus,
+textarea:focus {
+    background-color: #c2c8e0 !important;   /* tom mais claro ao focar */
+    color: #181c22 !important;
+    border-color: #52a8ff !important;       /* azul de destaque */
+    box-shadow: 0 0 0 2px #52a8ff44;
+}
+
+::placeholder {
+    color: #5a5f73 !important; /* placeholder mais escuro para contraste */
+    opacity: 1;
+}
+
+/**/
+/* Fixar o header da tabela */
+.table thead th {
+    position: sticky;
+    top: 0;
+    background: #121a38 !important; /* mesma cor do cabeçalho */
+    z-index: 2;
+}
+
+
+@media print {
+    .relatorio-tabela {
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    .table thead th {
+        position: static !important;
+        background: #fff !important; /* ou outra cor clara para impressão */
+        color: #000 !important;
+    }
+}
+
+.tabela-fatura-vertical {
+    max-width: 420px;
+    margin-top: 16px;
+    border-collapse: collapse;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.04);
+}
+.tabela-fatura-vertical td {
+    border: 1px solid #e9ecef;
+    padding: 6px 8px;
+    vertical-align: middle;
+}
+.tabela-fatura-vertical td.label {
+   background: #121a38 !important;
+    font-weight: 600;
+    width: 65%;
+}
+.tabela-fatura-vertical td.value {
+    text-align: right;
+    width: 35%;
+    font-weight: 500;
+}

@@ -20,6 +20,8 @@ import json
 import sys
 import os
 
+from decimal import Decimal, ROUND_HALF_UP
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 from config import DB_PATH
 
@@ -67,7 +69,7 @@ def process_row(row, cursor):
             predio_id, tipo, mes_ano, valor_total, leitura_anterior,
             leitura_atual, volume_faturado, volume_residual, observacao
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (predio_id, tipo, mes_ano, valor_total, leitura_anterior,
+    """, (predio_id, tipo, mes_ano, round(valor_total,2), leitura_anterior,
           leitura_atual, volume_faturado, volume_residual, observacao))
     print(f"[OK] Conta registrada para '{nome_predio}' ({mes_ano}, {tipo}).")
 
@@ -75,7 +77,7 @@ def import_dados_csv(caminho_csv):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     with open(caminho_csv, newline='', encoding='utf-8') as csvfile:
-        leitor = csv.DictReader(csvfile, delimiter=';')
+        leitor = csv.DictReader(csvfile, delimiter=',')
         for linha in leitor:
             process_row(linha, cursor)
     conn.commit()

@@ -3,9 +3,19 @@ import argparse
 from datetime import datetime
 import os
 import sys
+import math
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 from config import DB_PATH
 
+from decimal import Decimal, ROUND_HALF_UP
+
+def truncar(valor, casas_decimais):
+    """
+    Trunca um número decimal para o número especificado de casas decimais.
+    """
+    print(f"[DEBUG] Truncando valor: {valor} para {casas_decimais} casas decimais.")
+    fator = 10 ** casas_decimais
+    return math.trunc(valor * fator) / fator
 
 def calcular_consumos(mes, nome_predio=None, tipo_especifico=None, override=False):
     conn = sqlite3.connect(DB_PATH)
@@ -37,7 +47,7 @@ def calcular_consumos(mes, nome_predio=None, tipo_especifico=None, override=Fals
     apto_tipos = cursor.fetchall()
 
     print(f"[INFO] Encontrados {len(apto_tipos)} apartamentos com medidores do tipo {tipo_especifico}.")    
-    print(f"[INFO] Processando consumos para o mês: {apto_tipos}.")
+    #print(f"[INFO] Processando consumos para o mês: {apto_tipos}.")
 
     # Verificar se já existem consumos calculados para todos os apartamentos
     if not override:
@@ -54,6 +64,8 @@ def calcular_consumos(mes, nome_predio=None, tipo_especifico=None, override=Fals
 
         if consumos_existentes > 0:
             conn.close()
+            print(f"[ALERTA] Já existem consumos calculados para {consumos_existentes} apartamentos no período {mes}.")
+            print(f"[ALERTA] Use --override=True para sobrescrever.")
             return {
                 "status": "existe",
                 "mensagem": f"Já existem consumos calculados para {consumos_existentes} apartamentos no período {mes}. Use override=True para sobrescrever."
@@ -84,7 +96,7 @@ def calcular_consumos(mes, nome_predio=None, tipo_especifico=None, override=Fals
             "leitura_inicial": row[5]
         } for row in leituras]
 
-        debug = False
+        debug = True#False
         # if nome_apto.startswith("10"):
         #     print(f"[DEBUG] Processando apartamento {nome_apto} (ID: {apto_id}, Tipo: {tipo})")
         #     print(f"[DEBUG] Leituras: {leituras}")
@@ -96,24 +108,27 @@ def calcular_consumos(mes, nome_predio=None, tipo_especifico=None, override=Fals
             if atual["data"][:7] != mes:
                 continue
 
-            consumo_total = 0
+            consumo_total = Decimal('0')
             troca_detectada = False
 
             if anterior["medidor_id"] == atual["medidor_id"]:
-                consumo_total = atual["valor"] - anterior["valor"]
+                consumo_total = Decimal(str(atual["valor"])) - Decimal(str(anterior["valor"]))
+                #print(f"[INFO] Medidor não trocado: {atual["valor"]} - {anterior["valor"]}")
             else:
-                d1 = (anterior["leitura_final"] or anterior["valor"]) - anterior["valor"]
-                d2 = atual["valor"] - (atual["leitura_inicial"] or 0)
+                d1 = Decimal(str(anterior["leitura_final"] or anterior["valor"])) - Decimal(str(anterior["valor"]))
+                d2 = Decimal(str(atual["valor"])) - Decimal(str(atual["leitura_inicial"] or '0'))
                 consumo_total = d1 + d2
                 troca_detectada = True
 
-            if consumo_total < -0.1:
+            if consumo_total <  Decimal('-0.1'):
                 print(f"[ALERTA] Consumo NEGATIVO ignorado: {round(consumo_total, 2)} m³ - Apto: {nome_apto}, Prédio: {nome_predio}, Tipo: {tipo}")
                 continue
-            elif -0.1 <= consumo_total < 0:
+            elif Decimal('-0.1') <= consumo_total < Decimal('0'):
                 print(f"[INFO] Consumo muito pequeno ajustado de {round(consumo_total, 2)} para 0 - Apto: {nome_apto}, Prédio: {nome_predio}, Tipo: {tipo}")
-                consumo_total = 0
+                consumo_total = Decimal('0')
 
+            # Arredondar o consumo total para 2 casas decimais
+            consumo_total = consumo_total.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
             if debug:
                 print(f"[DEBUG] Leitura anterior: {anterior['valor']} em {anterior['data']}")
                 print(f"[DEBUG] Leitura atual: {atual['valor']} em {atual['data']}")
@@ -143,7 +158,7 @@ def calcular_consumos(mes, nome_predio=None, tipo_especifico=None, override=Fals
                 cursor.execute("""
                     INSERT INTO consumos (apto_id, tipo, mes_ano, leitura_anterior, leitura_atual, consumo, observacao)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, (apto_id, tipo, mes, l0, l1, consumo_total, obs))
+                """, (apto_id, tipo, mes, l0, l1, float(consumo_total), obs))
             elif override:
                 cursor.execute("""
                     DELETE FROM consumos
@@ -152,10 +167,10 @@ def calcular_consumos(mes, nome_predio=None, tipo_especifico=None, override=Fals
                 cursor.execute("""
                     INSERT INTO consumos (apto_id, tipo, mes_ano, leitura_anterior, leitura_atual, consumo, observacao)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, (apto_id, tipo, mes,  l0, l1, round(consumo_total, 1), obs))
+                """, (apto_id, tipo, mes,  l0, l1, float(consumo_total), obs))
 
             #print("resultado:", apto_id, tipo, mes, round(consumo_total, 2))
-            print(f"resultado: Apto {apto_id}, Tipo: {tipo}, Mês: {mes}, Consumo: {round(consumo_total, 2)} m³")
+            print(f"resultado: Apto {apto_id}, Tipo: {tipo}, Mês: {mes}, Consumo: {consumo_total} m³")
             if troca_detectada:
                 print(f"[INFO] Troca de medidor detectada ENTRE leituras - Apto: {nome_apto}, Prédio: {nome_predio}, Tipo: {tipo}")
                 print(f"  Leitura anterior: {anterior['valor']} em {anterior['data']} (medidor {anterior['medidor_id']})")

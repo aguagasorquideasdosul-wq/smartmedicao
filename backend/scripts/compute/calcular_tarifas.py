@@ -46,6 +46,7 @@ def calcular_tarifas(mes, nome_predio, tipo):
         print(f"[INFO] Nenhum consumo encontrado. Calculando antes...")
         calcular_consumos(mes, nome_predio, tipo)
 
+    print("Calcular tarifas iniciado...")
     cursor.execute("""
         SELECT metodo, parametros FROM metodos_prediais
         WHERE predio_id = ? AND tipo = ?

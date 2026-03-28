@@ -5,17 +5,23 @@
     <title>Lista de Tarifas das Unidades</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <!--script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script-->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">    
     <style>
-        body { padding: 30px; max-width: 1100px; margin: auto; }
+        body { padding-top: 70px;}
+        /*body { padding: 30px; max-width: 1100px; margin: auto; }*/
     </style>
 </head>
 <body>
+    {% include 'navbar.html' %}
+    <div class="hero" >
+    <div class="container">
     <h2><i class="bi bi-cash"></i> Lista de Tarifas das Unidades</h2>
 
     <div class="d-flex justify-content-between mb-3">
-        <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+        <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
         <button class="btn btn-primary" onclick="carregarTarifas()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
     </div>
 
@@ -48,6 +54,7 @@
     <div id="mensagem" class="mb-3"></div>
 
     <!-- Tabela de Tarifas -->
+    <div class="relatorio-tabela" style="max-height: 480px; overflow-y: auto;">
     <table class="table table-striped">
         <thead>
             <tr>
@@ -62,7 +69,10 @@
         </thead>
         <tbody id="tabelaTarifas"></tbody>
     </table>
-
+    </div>
+    <button id="btnImprimir" class="btn btn-blue-dark mt-3" style="display:none;">Imprimir</button>
+</div>
+</div>
     <script>
         function carregarPrediosFiltro() {
             fetch("/api/predios/listar")
@@ -105,11 +115,14 @@
                         `;
                         tbody.appendChild(tr);
                     });
+                    document.getElementById("btnImprimir").style.display = "inline-block";
                 });
         }
-
+        document.getElementById("btnImprimir").addEventListener("click", function() {
+            window.print();
+        });
         carregarPrediosFiltro();
-        carregarTarifas();
+        //carregarTarifas();
     </script>
 </body>
 </html>

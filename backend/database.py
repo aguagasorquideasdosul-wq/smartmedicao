@@ -33,6 +33,21 @@ def criar_tabelas(conn):
             UNIQUE(nome_apto, predio_id)
         );
 
+        -- suporte login: tabela de usuários para autenticação de moradores, síndicos e administradores
+        CREATE TABLE IF NOT EXISTS usuarios (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE,
+            nome TEXT NOT NULL,
+            senha_hash TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('admin','sindico','morador')),
+            apto_id INTEGER,
+            predio_id INTEGER,
+            ativo INTEGER DEFAULT 1,
+            criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (apto_id) REFERENCES apartamentos(id),
+            FOREIGN KEY (predio_id) REFERENCES predios(id)
+        );
+
         CREATE TABLE IF NOT EXISTS medidores (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             apto_id INTEGER NOT NULL,

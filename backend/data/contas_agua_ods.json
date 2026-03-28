@@ -350,5 +350,93 @@
         "volume_faturado": 3591.0,
         "volume_residual": 316,
         "observacao": "Fatura referente ao consumo de fevereiro/março"
-      }                                 
+      },  
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-04",
+        "valor_total": 36548.40,
+        "leitura_anterior": 94919.0,
+        "leitura_atual": 98827.0,
+        "volume_faturado": 3591.0,
+        "volume_residual": 317,
+        "observacao": "Fatura referente ao consumo de março/abril"
+      },
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-05",
+        "valor_total": 36548.40,
+        "leitura_anterior": 98510.0,
+        "leitura_atual": 102865.0,
+        "volume_faturado": 3990.0,
+        "volume_residual": 365,
+        "observacao": "Fatura referente ao consumo de abril/maio"
+      },
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-06",
+        "valor_total": 36548.40,
+        "leitura_anterior": 102500.0,
+        "leitura_atual": 106489.0,
+        "volume_faturado": 3591.0,
+        "volume_residual": 398,
+        "observacao": "Fatura referente ao consumo de maio/junho"
+      },
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-07",
+        "valor_total": 37678.37,
+        "leitura_anterior": 106091.0,
+        "leitura_atual": 109932.0,
+        "volume_faturado": 3591.0,
+        "volume_residual": 250,
+        "observacao": "Fatura referente ao consumo de junho/julho"
+      },
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-08",
+        "valor_total": 39373.32,
+        "leitura_anterior": 109682.0,
+        "leitura_atual": 113624.0,
+        "volume_faturado": 3591.0,
+        "volume_residual": 351,
+        "observacao": "Fatura referente ao consumo de julho/agosto"
+      },                            
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-09",
+        "valor_total": 39373.32,
+        "leitura_anterior": 113273.0,
+        "leitura_atual": 117139.0,
+        "volume_faturado": 3591.0,
+        "volume_residual": 275,
+        "observacao": "Fatura referente ao consumo de agosto/setembro"
+      },
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-10",
+        "valor_total": 39373.32,
+        "leitura_anterior": 116864.0,
+        "leitura_atual": 121021.0,
+        "volume_faturado": 3990.0,
+        "volume_residual": 167,
+        "observacao": "Fatura referente ao consumo de setembro/outubro"
+      },
+      {
+        "nome_predio": "Condominio Orquideas do Sul",
+        "tipo": "agua",
+        "mes_ano": "2025-11",
+        "valor_total": 39373.32,
+        "leitura_anterior": 120854.0,
+        "leitura_atual": 124502.0,
+        "volume_faturado": 3591.0,
+        "volume_residual": 57,
+        "observacao": "Fatura referente ao consumo de outubro/novembro"
+      }                                                
 ]

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Relatório de Desvios</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">    
+    <style>
+        body { padding-top: 70px;}
+        /*body { padding: 30px; max-width: 900px; margin: auto; }*/
+        .relatorio-tabela { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    {% include 'navbar.html' %}
+    <div class="hero" >
+    <div class="container"> 
+    <h2><i class="bi bi-sliders"></i> Relatório de Alterações no Padrão de Consumo</h2>
+    <div class="d-flex justify-content-between mb-3">
+        <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
+    </div>    
+    <form id="formDesvios" class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label for="predio" class="form-label">Prédio</label>
+            <select id="predio" class="form-select" required></select>
+        </div>
+        <div class="col-md-4">
+            <label for="mesAno" class="form-label">Mês/Ano</label>
+            <input type="month" id="mesAno" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+            <label for="tipoRelatorio" class="form-label">Tipo de Relatório</label>
+            <select id="tipoRelatorio" class="form-select" required>
+                <option value="">Selecione...</option>
+                <option value="sem_consumo">Unidades sem consumo</option>
+                <option value="consumo_abaixo">Consumo abaixo de um limiar</option>
+                <option value="consumo_acima">Consumo acima de um limiar</option>
+                <option value="agua_zero_gas_pos">Água = 0 e Gás &gt; 0</option>
+                <option value="gas_agua_relacao">Relação Gás/Água &gt; K</option>
+            </select>
+        </div>
+    </form>
+    <div id="parametrosExtras" class="mb-3"></div>
+    <button id="btnGerar" class="btn btn-primary mb-3">Gerar Relatório</button>
+    <div id="mensagem"></div>
+    <div id="relatorioTabela" class="relatorio-tabela"></div>
+    <button id="btnImprimir" class="btn btn-blue-dark mt-3" style="display:none;">Imprimir Relatório</button>
+</div>
+</div>
+<script>
+function carregarPredios() {
+    fetch("/api/predios/listar")
+        .then(r => r.json())
+        .then(predios => {
+            const select = document.getElementById("predio");
+            select.innerHTML = '<option value="">Selecione um Prédio</option>';
+            predios.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.text = p.nome;
+                select.appendChild(opt);
+            });
+        });
+}
+carregarPredios();
+
+document.getElementById("tipoRelatorio").addEventListener("change", function() {
+    const tipo = this.value;
+    let html = "";
+    if (tipo === "sem_consumo" || tipo === "consumo_abaixo" || tipo === "consumo_acima") {
+        html += `<label class="form-label">Tipo de Consumo:</label>
+        <select id="tipoConsumo" class="form-select mb-2">
+            <option value="agua">Água</option>
+            <option value="gas">Gás</option>
+            <option value="agua_gas">Água & Gás</option>
+        </select>`;
+    }
+    if (tipo === "consumo_abaixo") {
+        html += 'Limiar Máximo (Y) : <input type="number" id="paramY" class="form-control d-inline w-auto" value="1" step="0.1">';
+    }
+    if (tipo === "consumo_acima") {
+        html += 'Limiar Mínimo (X) : <input type="number" id="paramX" class="form-control d-inline w-auto" value="10" step="0.1">';
+    }
+    if (tipo === "gas_agua_relacao") {
+        html += 'Fator Gás/Água (K) : <input type="number" id="paramK" class="form-control d-inline w-auto" value="2" step="0.1">';
+    }
+    document.getElementById("parametrosExtras").innerHTML = html;
+});
+
+document.getElementById("btnGerar").addEventListener("click", function() {
+    const predioId = document.getElementById("predio").value;
+    const mesAno = document.getElementById("mesAno").value;
+    const tipoRelatorio = document.getElementById("tipoRelatorio").value;
+    let tipoConsumo = "agua_gas";
+    if (document.getElementById("tipoConsumo")) {
+        tipoConsumo = document.getElementById("tipoConsumo").value;
+    }
+    let params = `predio_id=${predioId}&mes_ano=${mesAno}&tipo=${tipoConsumo}`;
+    if (tipoRelatorio === "consumo_acima") {
+        params += `&x=${document.getElementById("paramX").value}`;
+    }
+    if (tipoRelatorio === "consumo_abaixo") {
+        params += `&y=${document.getElementById("paramY").value}`;
+    }
+    if (tipoRelatorio === "gas_agua_relacao") {
+        params += `&k=${document.getElementById("paramK").value}`;
+    }
+    document.getElementById("mensagem").innerText = "Carregando...";
+    fetch(`/api/relatorios/multirelatorio?${params}&tipo_relatorio=${tipoRelatorio}`)
+        .then(r => r.json())
+        .then(data => {
+            renderizarTabela(data, tipoConsumo);
+            document.getElementById("mensagem").innerText = "";
+            document.getElementById("btnImprimir").style.display = "inline-block";
+        })
+        .catch(() => {
+            document.getElementById("mensagem").innerText = "Erro ao gerar relatório.";
+            document.getElementById("btnImprimir").style.display = "none";
+        });
+});
+
+function renderizarTabela(data, tipoConsumo) {
+    let html = "<div class='relatorio-tabela' style='max-height: 480px; overflow-y: auto;'>";     
+    html += "<table class='table table-striped'>";
+    html += "<thead><tr><th>Apartamento</th>";
+    if (tipoConsumo === "agua" || tipoConsumo === "agua_gas") {
+        html += "<th>Leitura Água</th><th>Consumo Água</th>";
+    }
+    if (tipoConsumo === "gas" || tipoConsumo === "agua_gas") {
+        html += "<th>Leitura Gás</th><th>Consumo Gás</th>";
+    }
+    html += "</tr></thead><tbody>";
+    data.resultados.forEach(row => {
+        html += `<tr><td>${row.nome_apto}</td>`;
+        if (tipoConsumo === "agua" || tipoConsumo === "agua_gas") {
+            html += `<td>${row.leitura_agua ?? '-'}</td><td>${row.consumo_agua ?? '-'}</td>`;
+        }
+        if (tipoConsumo === "gas" || tipoConsumo === "agua_gas") {
+            html += `<td>${row.leitura_gas ?? '-'}</td><td>${row.consumo_gas ?? '-'}</td>`;
+        }
+        html += "</tr>";
+    });
+    html += "</tbody></table></div>";
+
+    document.getElementById("relatorioTabela").innerHTML = html;
+}
+
+document.getElementById("btnImprimir").addEventListener("click", function() {
+    window.print();
+});
+</script>
+</body>
+</html>

@@ -4,6 +4,9 @@ import sqlite3
 import traceback
 import os
 import sys
+from werkzeug.utils import secure_filename
+from backend.scripts.importers.import_apartamentos import import_dados_csv
+
 from config import DB_PATH
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'importers')))
@@ -11,6 +14,37 @@ from backend.scripts.importers.import_apartamentos import verificar_apartamento_
 
 bp_apartamentos = Blueprint('bp_apartamentos', __name__, url_prefix='/api/apartamentos')
 
+@bp_apartamentos.route('/importar', methods=['POST'])
+def importar_apartamentos():
+    try:
+        # Verificar se o arquivo foi enviado
+        if 'file' not in request.files:
+            return jsonify({"status": "erro", "mensagem": "Nenhum arquivo enviado."}), 400
+
+        file = request.files['file']
+
+        # Verificar se o arquivo é um CSV
+        if not (file.filename.endswith('.csv') or file.filename.endswith('.json')):
+            return jsonify({"status": "erro", "mensagem": "O arquivo deve estar no formato CSV ou JSON."}), 400
+
+        # Capturar o parâmetro force
+        force = request.args.get('force', 'false').lower() == 'true'
+
+        # Salvar o arquivo temporariamente
+        filename = secure_filename(file.filename)
+        temp_path = os.path.join("temp", filename)
+        os.makedirs("temp", exist_ok=True)
+        file.save(temp_path)
+
+        # Importar os dados do CSV
+        result = import_dados_csv(temp_path, force)
+
+        # Remover o arquivo temporário
+        os.remove(temp_path)
+        print(result)
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({"status": "erro", "mensagem": str(e)}), 500
 
 @bp_apartamentos.route('/listar', methods=['GET'])
 def listar_apartamentos():

@@ -1,8 +1,52 @@
 from flask import Blueprint, request, jsonify
 import sqlite3
+
+import os
+from werkzeug.utils import secure_filename
+from backend.scripts.importers.import_leituras import import_dados
+
 from config import DB_PATH
 
+
 bp_leituras = Blueprint('bp_leituras', __name__, url_prefix='/api/leituras')
+
+
+
+@bp_leituras.route('/importar', methods=['POST'])
+def importar_leituras():
+    try:
+        # Verificar se o arquivo foi enviado
+        if 'file' not in request.files:
+            return jsonify({"status": "erro", "mensagem": "Nenhum arquivo enviado."}), 400
+
+        file = request.files['file']
+
+        # Verificar se o arquivo é um CSV ou JSON
+        if not (file.filename.endswith('.csv') or file.filename.endswith('.json')):
+            return jsonify({"status": "erro", "mensagem": "O arquivo deve estar no formato CSV ou JSON."}), 400
+
+        # Capturar o parâmetro force
+        force = request.args.get('force', 'false').lower() == 'true'
+        
+        # Salvar o arquivo temporariamente
+        filename = secure_filename(file.filename)
+        temp_path = os.path.join("temp", filename)
+        os.makedirs("temp", exist_ok=True)
+        file.save(temp_path)
+
+        # Importar os dados do CSV
+        resultados = import_dados(temp_path)
+
+        # Remover o arquivo temporário
+        os.remove(temp_path)
+
+        if resultados.get("status") == "alerta":
+            # Se houver problemas, retornar o resumo
+            return jsonify(resultados), 400
+
+        return jsonify(resultados), 200
+    except Exception as e:
+        return jsonify({"status": "erro", "mensagem": str(e)}), 500
 
 @bp_leituras.route('/listar', methods=['GET'])
 def listar_leituras():

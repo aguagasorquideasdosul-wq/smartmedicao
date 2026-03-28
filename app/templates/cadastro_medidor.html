@@ -5,14 +5,20 @@
     <title>Cadastrar Medidor</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">    
     <style>
-        body { padding: 30px; max-width: 800px; margin: auto; }
+        body { padding-top: 70px;}
+       /*body { padding: 30px; max-width: 800px; margin: auto; }*/
     </style>
 </head>
 <body>
+    {% include 'navbar.html' %}
+    <div class="hero" >
+    <div class="container"> 
 <h2><i class="bi bi-compass"></i> Cadastro de Medidores</h2>
 <div class="d-flex justify-content-between mb-3">
-    <a href="/" class="btn btn-secondary"><i class="bi bi-arrow-left-square"></i> Início</a>
+    <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
 </div>
 <form id="formMedidor">
     <div class="mb-3">
@@ -48,74 +54,144 @@
     </div>
     <button type="submit" class="btn btn-primary">Cadastrar</button>
 </form>
-
 <div id="mensagem" class="mt-3"></div>
+<div class="mt-5"></div> <!-- Adiciona um espaço maior antes do <hr> -->
+
+<hr>
+
+<!-- Seção de Importação de CSV -->
+<h3><i class="bi bi-file-earmark-spreadsheet"></i> Importar Medidores via CSV/JSON</h3>
+<p class="text-muted">
+    O arquivo CSV ou JSON deve conter os seguintes campos: 
+    <code>nome_predio</code>, <code>nome_apto</code>, <code>tipo</code>, <code>data_instalacao</code>, <code>data_remocao</code>, <code>leitura_inicial</code>, <code>leitura_final</code>
+</p>
+<div class="mb-3">
+    <label for="csvFile" class="form-label">Selecione o Arquivo CSV/JSON</label>
+    <input type="file" id="csvFile" class="form-control" accept=".csv">
+</div>
+<button type="button" class="btn btn-primary" onclick="importarArquivo()">Importar</button>
+
+</div>
+</div>
 
 <script>
-function carregarPredios() {
-    fetch("/api/predios/listar")
-        .then(r => r.json())
-        .then(predios => {
-            const select = document.getElementById("predio_id");
-            select.innerHTML = '<option value="">Selecione</option>';
-            predios.forEach(p => {
-                const opt = document.createElement("option");
-                opt.value = p.id;
-                opt.text = p.nome;
-                select.appendChild(opt);
+    function carregarPredios() {
+        fetch("/api/predios/listar")
+            .then(r => r.json())
+            .then(predios => {
+                const select = document.getElementById("predio_id");
+                select.innerHTML = '<option value="">Selecione</option>';
+                predios.forEach(p => {
+                    const opt = document.createElement("option");
+                    opt.value = p.id;
+                    opt.text = p.nome;
+                    select.appendChild(opt);
+                });
             });
-        });
-}
-
-async function cadastrarMedidor(medidor) {
-    console.log("medidores:dados: ", medidor);
-    const resposta = await fetch('/api/medidores/cadastrar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...medidor })
-    });
-    const dados = await resposta.json();
-    const msgDiv = document.getElementById('mensagem');
-    msgDiv.innerHTML = "";
-
-    if (dados.status === "ok") {
-        msgDiv.innerHTML = `<div class="alert alert-success">${dados.mensagem}</div>`;
-        document.getElementById("formMedidor").reset();
-    // } else if (dados.status === "duplicado") {
-    //     const m = dados.medidor_existente;
-    //     msgDiv.innerHTML = `
-    //         <div class="alert alert-warning">
-    //             ${dados.mensagem}<br>
-    //             <strong>Data Instalação:</strong> ${m.data_instalacao}<br>
-    //             <strong>Data Remoção:</strong> ${m.data_remocao || '—'}<br>
-    //             <strong>Leitura Inicial:</strong> ${m.leitura_inicial}<br>
-    //             <strong>Leitura Final:</strong> ${m.leitura_final || '—'}<br><br>
-    //             Deseja sobrescrever?
-    //             <button class="btn btn-sm btn-danger me-2" onclick='cadastrarMedidor(${JSON.stringify(medidor)}, true)'>Sim, sobrescrever</button>
-    //             <button class="btn btn-sm btn-secondary" onclick='document.getElementById("mensagem").innerHTML=""'>Cancelar</button>
-    //         </div>`;
-    } else {
-        msgDiv.innerHTML = `<div class="alert alert-danger">${dados.mensagem}</div>`;
     }
-}
 
-document.getElementById("formMedidor").addEventListener("submit", function(e) {
-    e.preventDefault();
+    async function cadastrarMedidor(medidor) {
+        console.log("medidores:dados: ", medidor);
+        const resposta = await fetch('/api/medidores/cadastrar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...medidor })
+        });
+        const dados = await resposta.json();
+        const msgDiv = document.getElementById('mensagem');
+        msgDiv.innerHTML = "";
 
-    const dados = {
-        predio_id: document.getElementById("predio_id").value,
-        nome_apto: document.getElementById("nome_apto").value,
-        tipo: document.getElementById("tipo").value,
-        data_instalacao: document.getElementById("data_instalacao").value,
-        data_remocao: document.getElementById("data_remocao").value || null,
-        leitura_inicial: document.getElementById("leitura_inicial").value,
-        leitura_final: document.getElementById("leitura_final").value || null
-    };
+        if (dados.status === "ok") {
+            msgDiv.innerHTML = `<div class="alert alert-success">${dados.mensagem}</div>`;
+            document.getElementById("formMedidor").reset();
+        // } else if (dados.status === "duplicado") {
+        //     const m = dados.medidor_existente;
+        //     msgDiv.innerHTML = `
+        //         <div class="alert alert-warning">
+        //             ${dados.mensagem}<br>
+        //             <strong>Data Instalação:</strong> ${m.data_instalacao}<br>
+        //             <strong>Data Remoção:</strong> ${m.data_remocao || '—'}<br>
+        //             <strong>Leitura Inicial:</strong> ${m.leitura_inicial}<br>
+        //             <strong>Leitura Final:</strong> ${m.leitura_final || '—'}<br><br>
+        //             Deseja sobrescrever?
+        //             <button class="btn btn-sm btn-danger me-2" onclick='cadastrarMedidor(${JSON.stringify(medidor)}, true)'>Sim, sobrescrever</button>
+        //             <button class="btn btn-sm btn-blue-dark" onclick='document.getElementById("mensagem").innerHTML=""'>Cancelar</button>
+        //         </div>`;
+        } else {
+            msgDiv.innerHTML = `<div class="alert alert-danger">${dados.mensagem}</div>`;
+        }
+    }
 
-    cadastrarMedidor(dados);
-});
+    document.getElementById("formMedidor").addEventListener("submit", function(e) {
+        e.preventDefault();
 
-carregarPredios();
+        const dados = {
+            predio_id: document.getElementById("predio_id").value,
+            nome_apto: document.getElementById("nome_apto").value,
+            tipo: document.getElementById("tipo").value,
+            data_instalacao: document.getElementById("data_instalacao").value,
+            data_remocao: document.getElementById("data_remocao").value || null,
+            leitura_inicial: document.getElementById("leitura_inicial").value,
+            leitura_final: document.getElementById("leitura_final").value || null
+        };
+
+        cadastrarMedidor(dados);
+    });
+
+    // Função para importar CSV
+    function importarArquivo() {
+        const fileInput = document.getElementById("csvFile");
+        const file = fileInput.files[0];
+
+        if (!file) {
+            alert("Por favor, selecione um arquivo CSV.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        fetch("/api/medidores/importar", {
+            method: "POST",
+            body: formData
+        })
+        .then(r => r.json())
+        .then(resp => {
+
+            const msgDiv = document.getElementById("mensagem");
+            msgDiv.innerHTML = "";
+
+            if (resp.status === "ok") {
+                // Importação bem-sucedida
+                const mensagemPrincipal = `<div class="alert alert-${resp.status === "ok" ? "success" : "warning"}">${resp.mensagem}</div>`;
+                msgDiv.innerHTML = mensagemPrincipal;
+            }
+            else if (resp.status === "erro") {
+
+                msgDiv.innerHTML = `<div class="alert alert-danger">${resp.mensagem}</div>`;
+                if (resp.erros && resp.erros.length > 0) {
+                    const listaMensagens = resp.erros.map(item => `
+                        <li>
+                            ${item}
+                        </li>
+                    `).join("");
+
+                    const listaHTML = `
+                        <ul class="mt-3">
+                            ${listaMensagens}
+                        </ul>
+                    `;
+                    msgDiv.innerHTML += listaHTML;
+                }
+            }
+        })
+        .catch(err => {
+            console.error("Erro ao importar arquivo:", err);
+            alert("Erro ao importar o arquivo.");
+        });
+    }
+
+    carregarPredios();
 </script>
 </body>
 </html>

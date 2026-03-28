@@ -16,6 +16,8 @@ conn.close()
 
 # Inicializa app Flask
 app = Flask(__name__)
+#login data
+app.secret_key = os.environ.get('SECRET_KEY', 'trocar_por_valor_secreto')
 
 # Importa e registra blueprints
 from backend.routes.predios import bp_predios
@@ -28,6 +30,8 @@ from backend.routes.leituras import bp_leituras
 from backend.routes.consumos import bp_consumos
 from backend.routes.tarifas_unidades import bp_tarifas_unidades
 from backend.routes.relatorios import bp_relatorios
+#login data
+from backend.routes.auth import bp_auth, login_required
 
 app.register_blueprint(bp_predios)
 app.register_blueprint(bp_apartamentos)
@@ -39,9 +43,13 @@ app.register_blueprint(bp_leituras)
 app.register_blueprint(bp_consumos)
 app.register_blueprint(bp_tarifas_unidades)
 app.register_blueprint(bp_relatorios)
+#login data
+app.register_blueprint(bp_auth)
 
 # Rota principal
 @app.route('/')
+#login data
+@login_required
 def index():
     return render_template('index.html')
 
@@ -122,6 +130,25 @@ def pagina_calculos_tarifas_unidades():
 @app.route('/calculos/relatorios')
 def pagina_relatorios():
     return render_template('relatorios.html')
+
+#login data begin
+@app.route('/calculos/histogramas')
+def pagina_histogramas():
+    return render_template('histogramas.html')
+
+@app.route('/calculos/historicos')
+def pagina_historicos():
+    return render_template('historicos.html')
+
+@app.route('/calculos/aguaversusgas')
+def pagina_aguaversusgas():
+    return render_template('aguaversusgas.html')
+
+
+@app.route('/calculos/desvios_consumo')
+def pagina_mapaconsumo():
+    return render_template('relatoriodesvios.html')
+#login data end
 
 # @app.route("/cadastro/apartamento")
 # def pagina_cadastro_apartamento():

@@ -123,7 +123,7 @@ def inserir_medidor_dados(dados):
     cursor.execute("""
         INSERT INTO medidores (apto_id, tipo, data_instalacao, data_remocao, leitura_inicial, leitura_final)
         VALUES (?, ?, ?, ?, ?, ?)
-    """, (apto_id, tipo, data_instalacao, data_remocao, leitura_inicial, leitura_final))
+    """, (apto_id, tipo, data_instalacao, data_remocao, round(leitura_inicial,2), round(leitura_final,2)))
 
     conn.commit()
     conn.close()
@@ -193,16 +193,18 @@ def validar_medidores(dados, cursor):
 def cadastrar_medidores(registros):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-
+    count = 0
     for r in registros:
         cursor.execute("""
             INSERT INTO medidores (apto_id, tipo, data_instalacao, data_remocao, leitura_inicial, leitura_final)
             VALUES (?, ?, ?, ?, ?, ?)
         """, r)
         print(f"[OK] Medidor '{r[1]}' cadastrado para apto_id {r[0]}.")
+        count += 1
 
     conn.commit()
     conn.close()
+    return{"status": "ok", "mensagem": f"{count} medidores cadastrados com sucesso."}   
 
 def import_dados_csv(caminho_csv):
     with open(caminho_csv, newline='', encoding='utf-8') as csvfile:
@@ -215,8 +217,9 @@ def import_dados_csv(caminho_csv):
         for erro in erros:
             print(erro)
         print("[ABORTADO] Nenhum medidor foi cadastrado. Corrija os erros acima.")
+        return {"status": "erro", "mensagem": "Erros detectdos ao cadastrar medidores.", "erros": erros}
     else:
-        cadastrar_medidores(registros)
+        return cadastrar_medidores(registros)
 
 def import_dados_json(caminho_json):
     with open(caminho_json, 'r', encoding='utf-8') as f:
@@ -230,14 +233,15 @@ def import_dados_json(caminho_json):
         for erro in erros:
             print(erro)
         print("[ABORTADO] Nenhum medidor foi cadastrado. Corrija os erros acima.")
+        return {"status": "erro", "mensagem": "Erros detectdos ao cadastrar medidores.", "erros": erros}
     else:
-        cadastrar_medidores(registros)
+        return cadastrar_medidores(registros)
 
 def import_dados(caminho_arquivo):
     if caminho_arquivo.endswith(".csv"):
-        import_dados_csv(caminho_arquivo)
+        return import_dados_csv(caminho_arquivo)
     elif caminho_arquivo.endswith(".json"):
-        import_dados_json(caminho_arquivo)
+        return import_dados_json(caminho_arquivo)
     else:
         raise ValueError("Formato não suportado. Use .csv ou .json")
 
