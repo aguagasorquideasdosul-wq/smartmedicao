@@ -21,7 +21,9 @@
     <div class="d-flex justify-content-between mb-3">
         <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
         <button class="btn btn-primary" onclick="carregarFaturas()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        {% if session.get('role') == 'admin' %}
         <a href="/cadastro/fatura_predial" class="btn btn-success"><i class="bi bi-file-earmark-plus"></i> Nova Fatura</a>
+        {% endif %}
     </div>
     <div class="row g-2 mb-3">
         <div class="col-md-3">
@@ -54,7 +56,7 @@
                 <th>Volume Faturado</th>
                 <th>Volume Residual</th>
                 <th>Observação</th>
-                <th>Ações</th>
+                {% if session.get('role') == 'admin' %}<th>Ações</th>{% endif %}
             </tr>
         </thead>
         <tbody id="tabelaFaturas"></tbody>
@@ -232,6 +234,7 @@
         }
 
         function carregarFaturas() {
+            const isAdmin = {{ 'true' if session.get('role') == 'admin' else 'false' }};
             const predio_id = document.getElementById("filtroPredio").value;
             const tipo = document.getElementById("filtroTipo").value;
             const query = new URLSearchParams({ predio_id, tipo });
@@ -253,10 +256,11 @@
                             <td>${f.volume_faturado || "0"}</td>
                             <td>${f.volume_residual || "0"}</td>
                             <td>${f.observacao || ""}</td>
+                            ${isAdmin ? `
                             <td>
                                 <button class="btn btn-warning btn-sm" onclick='editarFatura(${JSON.stringify(f)})'><i class="bi bi-pencil"></i></button>
                                 <button class="btn btn-danger btn-sm" onclick="removerFatura(${f.id},'${f.tipo}', '${f.mes_ano}')"><i class="bi bi-trash"></i></button>
-                            </td>`;
+                            </td>` : '<td></td>'}`;
                         tbody.appendChild(tr);
                     });
                     document.getElementById("btnImprimir").style.display = "inline-block";

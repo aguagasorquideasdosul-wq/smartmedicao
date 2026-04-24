@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import sqlite3
 import os
 import sys
@@ -50,6 +50,9 @@ def importar_medidores():
 
 @bp_medidores.route('/listar', methods=['GET'])
 def listar_medidores():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
@@ -67,7 +70,19 @@ def listar_medidores():
         WHERE 1=1
     """
     params = []
-    if predio_id:
+    if session.get('role') == 'admin_predio':
+        cursor.execute("SELECT id FROM predios WHERE LOWER(email) = ?", (session.get('user_email'),))
+        allowed = [row[0] for row in cursor.fetchall()]
+        if not allowed:
+            conn.close()
+            return jsonify([])
+        placeholders = ','.join(['?'] * len(allowed))
+        query += f" AND a.predio_id IN ({placeholders})"
+        params.extend(allowed)
+    elif session.get('role') == 'morador':
+        query += " AND LOWER(a.email) = ?"
+        params.append(session.get('user_email'))
+    elif predio_id:
         query += " AND a.predio_id = ?"
         params.append(predio_id)
     if nome_apto:
@@ -120,6 +135,8 @@ def cadastrar_medidor():
 
 @bp_medidores.route('/<int:id>', methods=['PUT'])
 def editar_medidor(id):
+    if session.get('role') != 'admin':
+        return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
     try:
         data = request.get_json()
         conn = sqlite3.connect(DB_PATH)
@@ -149,6 +166,9 @@ def editar_medidor(id):
 
 @bp_medidores.route('/<int:id>', methods=['DELETE'])
 def remover_medidor(id):
+    if session.get('role') != 'admin':
+        return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 

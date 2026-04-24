@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import sqlite3
 from config import DB_PATH
 
@@ -6,6 +6,9 @@ bp_faturas = Blueprint('bp_faturas', __name__, url_prefix='/api/faturas')
 
 @bp_faturas.route('/listar', methods=['GET'])
 def listar_faturas():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
@@ -21,7 +24,19 @@ def listar_faturas():
         WHERE 1=1
     """
     params = []
-    if predio_id:
+    if session.get('role') == 'admin_predio':
+        cursor.execute("SELECT id FROM predios WHERE LOWER(email) = ?", (session.get('user_email'),))
+        allowed = [row[0] for row in cursor.fetchall()]
+        if not allowed:
+            conn.close()
+            return jsonify([])
+        placeholders = ','.join(['?'] * len(allowed))
+        query += f" AND f.predio_id IN ({placeholders})"
+        params.extend(allowed)
+    elif session.get('role') == 'morador':
+        query += " AND f.predio_id IN (SELECT predio_id FROM apartamentos WHERE LOWER(email) = ?)"
+        params.append(session.get('user_email'))
+    elif predio_id:
         query += " AND f.predio_id = ?"
         params.append(predio_id)
     if tipo:
@@ -97,6 +112,8 @@ def cadastrar_fatura():
 
 @bp_faturas.route('/<int:id>', methods=['DELETE'])
 def remover_fatura(id):
+    if session.get('role') != 'admin':
+        return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
     try:
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
@@ -137,6 +154,8 @@ def remover_fatura(id):
     
 @bp_faturas.route('/<int:id>', methods=['PUT'])
 def editar_fatura(id):
+    if session.get('role') != 'admin':
+        return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
     try:
         data = request.get_json()
         conn = sqlite3.connect(DB_PATH)

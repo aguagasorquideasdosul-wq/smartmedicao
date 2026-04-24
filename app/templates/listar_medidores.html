@@ -23,7 +23,9 @@
     <div class="d-flex justify-content-between mb-3">
         <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
         <button class="btn btn-primary" onclick="carregarMedidores()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        {% if session.get('role') == 'admin' %}
         <a href="/cadastro/medidor" class="btn btn-success"><i class="bi bi-compass"></i> Novo Medidor</a>
+        {% endif %}
     </div>
 
     <div class="row g-2 mb-3">
@@ -57,7 +59,7 @@
                 <th>Tipo</th>
                 <th>Instalação</th>
                 <th>Remoção</th>
-                <th>Ações</th>
+                {% if session.get('role') == 'admin' %}<th>Ações</th>{% endif %}
             </tr>
         </thead>
         <tbody id="tabelaMedidores"></tbody>
@@ -159,6 +161,7 @@ function carregarMedidores() {
     const nome_apto = document.getElementById("filtroApto").value;
     const query = new URLSearchParams({ predio_id, nome_apto, tipo });
 
+    const isAdmin = {{ 'true' if session.get('role') == 'admin' else 'false' }};
     fetch("/api/medidores/listar?" + query)
         .then(r => r.json())
         .then(lista => {
@@ -172,10 +175,12 @@ function carregarMedidores() {
                     <td>${m.tipo}</td>
                     <td>${m.data_instalacao}</td>
                     <td>${m.data_remocao || ""}</td>
+                    ${isAdmin ? `
                     <td>
                         <button class="btn btn-warning btn-sm" onclick='editarMedidor(${JSON.stringify(m)})'><i class="bi bi-pencil"></i></button>
                         <button class="btn btn-danger btn-sm" onclick="removerMedidor(${m.id}, '${m.nome_apto}')"><i class="bi bi-trash"></i></button>
-                    </td>`;
+                    </td>` : '<td></td>'}
+                `;
                 tbody.appendChild(tr);
             });
             document.getElementById("btnImprimir").style.display = "inline-block";

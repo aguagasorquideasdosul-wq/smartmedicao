@@ -23,7 +23,9 @@
     <div class="d-flex justify-content-between mb-3">
         <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
         <button class="btn btn-primary" onclick="carregarApartamentos()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        {% if session.get('role') == 'admin' %}
         <a href="/cadastro/apartamento" class="btn btn-success"><i class="bi bi-house-add"></i> Novo Apartamento</a>
+        {% endif %}
     </div>
     
     <div class="row g-2 align-items-center mb-3">
@@ -53,7 +55,7 @@
                 <th>Proprietário</th>
                 <th>Telefone</th>
                 <th>Email</th>
-                <th>Ações</th>
+                {% if session.get('role') == 'admin' %}<th>Ações</th>{% endif %}
             </tr>
         </thead>
         <tbody id="tabelaAptos"></tbody>
@@ -147,6 +149,7 @@ function carregarPrediosFiltro() {
 }
 
 function carregarApartamentos() {
+    const isAdmin = {{ 'true' if session.get('role') == 'admin' else 'false' }};
     const predio_id = document.getElementById("filtroPredio").value;
     const nome = document.getElementById("filtroNome").value;
     const prop = document.getElementById("filtroProprietario").value;
@@ -165,10 +168,12 @@ function carregarApartamentos() {
                 <td>${a.proprietario}</td>
                 <td>${a.telefone}</td>
                 <td>${a.email || ""}</td>
+                ${isAdmin ? `
                 <td>
                     <button class="btn btn-warning btn-sm" onclick='editarApartamento(${JSON.stringify(a)})'><i class="bi bi-pencil"></i></button>
                     <button class="btn btn-danger btn-sm" onclick="removerApartamento(${a.id}, '${a.nome_apto}')"><i class="bi bi-trash"></i></button>
-                </td>`;
+                </td>` : '<td></td>'}
+                `;
                 tbody.appendChild(tr);
             });
             document.getElementById("btnImprimir").style.display = "inline-block";

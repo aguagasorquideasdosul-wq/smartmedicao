@@ -40,18 +40,78 @@
                 </div>
                 <div class="mb-3">
                     <label for="role" class="form-label">Tipo de usuário</label>
-                    <select class="form-select" id="role" name="role">
-                        <option value="morador" {% if role != 'sindico' %}selected{% endif %}>Morador</option>
-                        <option value="sindico" {% if role == 'sindico' %}selected{% endif %}>Síndico</option>
+                    <select class="form-select" id="role" name="role" onchange="toggleAssociationFields()">
+                        <option value="morador" {% if role != 'admin_predio' %}selected{% endif %}>Morador</option>
+                        <option value="admin_predio" {% if role == 'admin_predio' %}selected{% endif %}>Síndico</option>
+                    </select>
+                </div>
+                <div class="mb-3" id="predio-group" style="display: none;">
+                    <label for="predio_id" class="form-label">Prédio</label>
+                    <select class="form-select" id="predio_id" name="predio_id" onchange="filterApartments()">
+                        <option value="">Selecione um prédio</option>
+                        {% for predio in predios %}
+                            <option value="{{ predio[0] }}" {% if selected_predio and selected_predio|int == predio[0] %}selected{% endif %}>{{ predio[1] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3" id="apto-group" style="display: none;">
+                    <label for="apto_id" class="form-label">Apartamento</label>
+                    <select class="form-select" id="apto_id" name="apto_id" disabled>
+                        <option value="">Selecione um apartamento</option>
+                        {% for apto in apartamentos %}
+                            <option value="{{ apto[0] }}" data-predio-id="{{ apto[2] }}" {% if selected_apto and selected_apto|int == apto[0] %}selected{% endif %}>{{ apto[3] }} - {{ apto[1] }}</option>
+                        {% endfor %}
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary w-100">Criar usuário</button>
+                <script>
+                    function toggleAssociationFields() {
+                        var role = document.getElementById('role').value;
+                        var predioGroup = document.getElementById('predio-group');
+                        var aptoGroup = document.getElementById('apto-group');
+                        predioGroup.style.display = (role === 'admin_predio' || role === 'morador') ? 'block' : 'none';
+                        aptoGroup.style.display = role === 'morador' ? 'block' : 'none';
+                        filterApartments();
+                    }
+
+                    function filterApartments() {
+                        var role = document.getElementById('role').value;
+                        var predioId = document.getElementById('predio_id').value;
+                        var aptoSelect = document.getElementById('apto_id');
+                        var hasVisible = false;
+
+                        Array.from(aptoSelect.options).forEach(function(option) {
+                            if (!option.value) {
+                                return;
+                            }
+                            var matches = !predioId || option.dataset.predioId === predioId;
+                            option.hidden = !matches;
+                            option.disabled = !matches;
+                            if (matches) {
+                                hasVisible = true;
+                            }
+                        });
+
+                        if (role === 'morador') {
+                            aptoSelect.disabled = !predioId || !hasVisible;
+                            var selectedOption = aptoSelect.value ? document.querySelector('#apto_id option[value="' + aptoSelect.value + '"]') : null;
+                            if (!predioId || (selectedOption && selectedOption.hidden)) {
+                                aptoSelect.value = '';
+                            }
+                        }
+                    }
+
+                    document.addEventListener('DOMContentLoaded', function () {
+                        toggleAssociationFields();
+                        document.getElementById('predio_id').addEventListener('change', filterApartments);
+                    });
+                </script>
             </form>
             <div class="mt-3 text-center">
-                <a href="{{ url_for('bp_auth.login') }}">Voltar ao login</a>
+                <a href="{{ url_for('index') }}">Voltar ao painel</a>
             </div>
             <div class="mt-2 text-muted small">
-                <p>O registro só será permitido se o e-mail já estiver cadastrado em um apartamento (para morador) ou em um prédio (para síndico).</p>
+                <p>Esta página é acessível apenas ao administrador geral. O registro só será permitido se o e-mail já estiver cadastrado em um apartamento (para morador) ou em um prédio (para síndico).</p>
             </div>
         </div>
     </div>

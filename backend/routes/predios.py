@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import os
 import sys
 import traceback
@@ -42,9 +42,28 @@ def cadastrar_predio():
 
 @bp_predios.route('/listar', methods=['GET'])
 def listar_predios():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute("SELECT id, nome, cnpj, sindico, telefone, email FROM predios")
+
+    if session.get('role') == 'admin':
+        cursor.execute("SELECT id, nome, cnpj, sindico, telefone, email FROM predios")
+    elif session.get('role') in ('admin_predio', 'morador'):
+        allowed_ids = session.get('predio_ids', [])
+        if not allowed_ids:
+            conn.close()
+            return jsonify([])
+        placeholders = ','.join(['?'] * len(allowed_ids))
+        cursor.execute(
+            f"SELECT id, nome, cnpj, sindico, telefone, email FROM predios WHERE id IN ({placeholders})",
+            allowed_ids
+        )
+    else:
+        conn.close()
+        return jsonify([])
+
     predios = [
         dict(zip(['id', 'nome', 'cnpj', 'sindico', 'telefone', 'email'], row))
         for row in cursor.fetchall()

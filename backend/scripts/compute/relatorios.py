@@ -50,7 +50,7 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
             print(f"[INFO] Gerando relatório para o apto {apto}, mês {mes}, tipo {tipo}.")
                 # Buscar o template
             image_path = get_image_path(cursor, mes, id_predio, tipo, apto)
-
+            print(f"[INFO] Validando image path: {image_path} ")
             dados_unidade = buscar_dados_unidade(cursor, id_predio, tipo, mes, apto)
             consumo_historico = buscar_ultimos_consumos(cursor, id_predio, tipo, apto, mes) 
             
@@ -61,7 +61,7 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
             
             print(f"[INFO] Dados da unidade: {dados_unidade}")
             print(f"[INFO] Consumo histórico: {consumo_historico}")
-
+            
             outfile = relatorio_pdf.generate_pdf( template_path, apto, mes, 
                                        titulo, notas, observacoes, titulos_condo, titulos_unidade,
                                        dados_condo, dados_unidade,  image_path, consumo_historico )
@@ -335,10 +335,11 @@ def get_image_path(cursor, mes, predio_id, tipo, apto):
     print(f"[INFO] Nenhuma imagem encontrada para o apartamento {apto} na pasta {pasta_tipo}.")
     return None
 
-def coletar_dados_relatorio_global(mes, id_predio, tipo):
+def coletar_dados_relatorio_global(mes, id_predio, tipo, apto_ids=None):
     """
     Coleta e retorna os dados necessários para o relatório global como dict.
     Reutilizável tanto para a geração de XLS quanto para visualização em JSON.
+    :param apto_ids: Lista opcional de IDs de apartamentos para filtrar (para moradores)
     """
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -346,7 +347,7 @@ def coletar_dados_relatorio_global(mes, id_predio, tipo):
     try:
         # Buscar dados das unidades consumidoras
         print(f"[INFO] Buscando dados das unidades consumidoras para o prédio {id_predio}, mês {mes}, tipo {tipo}.")
-        unidades = buscar_dados_unidades_global(cursor, id_predio, tipo, mes)
+        unidades = buscar_dados_unidades_global(cursor, id_predio, tipo, mes, apto_ids)
 
         if not unidades:
             raise ValueError(f"Nenhum dado encontrado para o prédio {id_predio}, tipo {tipo}, mês {mes}.")
@@ -366,12 +367,22 @@ def coletar_dados_relatorio_global(mes, id_predio, tipo):
 
         # Buscar faixas tarifárias
         cursor.execute("""
-            SELECT faixa_inicio, faixa_fim, preco
+            SELECT faixa_inicio, faixa_fim, preco, acumulado
             FROM tarifas
             WHERE predio_id = ? AND tipo = ? AND data_inicio <= ? AND (data_fim IS NULL OR data_fim >= ?)
             ORDER BY faixa_inicio
         """, (id_predio, tipo, mes, mes))
-        tarifas = [{"faixa_inicio": row[0], "faixa_fim": row[1], "preco": row[2]} for row in cursor.fetchall()]
+        tarifas = []
+        for row in cursor.fetchall():
+            faixa_inicio, faixa_fim, preco, acumulado = row
+            valor_base = acumulado if acumulado is not None else 0
+            valor_adicional = preco
+            tarifas.append({
+                "faixa_inicio": faixa_inicio,
+                "faixa_fim": faixa_fim,
+                "valor_base": valor_base,
+                "valor_adicional": valor_adicional
+            })
 
         # Calcular o desconto da tarifa mínima (se aplicável)
         desconto_tarifa_minima = unidades[0]["desconto"] if unidades and "desconto" in unidades[0] else None
@@ -530,16 +541,17 @@ def buscar_fatura(cursor, id_predio, tipo, mes):
 #     finally:
 #         conn.close()
 
-def buscar_dados_unidades_global(cursor, id_predio, tipo, mes):
+def buscar_dados_unidades_global(cursor, id_predio, tipo, mes, apto_ids=None):
     """
     Busca os dados de todas as unidades consumidoras do prédio.
     :param cursor: Cursor do banco de dados.
     :param id_predio: ID do prédio.
     :param tipo: Tipo de conta ('agua' ou 'gas').
     :param mes: Mês no formato YYYY-MM.
+    :param apto_ids: Lista opcional de IDs de apartamentos para filtrar.
     :return: Lista de dicionários com os dados das unidades.
     """
-    cursor.execute("""
+    query = """
         SELECT 
             a.nome_apto AS unidade,
             c.leitura_anterior,
@@ -551,8 +563,17 @@ def buscar_dados_unidades_global(cursor, id_predio, tipo, mes):
         JOIN consumo_tarifas ct ON c.id = ct.consumo_id
         JOIN apartamentos a ON a.id = c.apto_id
         WHERE a.predio_id = ? AND c.tipo = ? AND c.mes_ano = ?
-        ORDER BY a.nome_apto
-    """, (id_predio, tipo, mes))
+    """
+    params = [id_predio, tipo, mes]
+    
+    if apto_ids:
+        placeholders = ','.join(['?'] * len(apto_ids))
+        query += f" AND a.id IN ({placeholders})"
+        params.extend(apto_ids)
+    
+    query += " ORDER BY a.nome_apto"
+    
+    cursor.execute(query, params)
     resultados = cursor.fetchall()
 
     unidades = []
@@ -646,13 +667,14 @@ def gerar_relatorio_xls(unidades, titulos, dados_condominio, tarifas, desconto_t
     row += 2
     worksheet.merge_range(row, 0, row, 2, "Tabela Tarifária da Concessionária", merged_border_format_bold)
     row += 1
-    worksheet.merge_range(row, 0, row, 1, "Faixa", merged_border_format_bold)
-    #worksheet.write(row, 0, "Faixa", bold_border)
-    worksheet.write(row, 2, "Valor", bold_border)
+    worksheet.write(row, 0, "Faixa", bold_border)
+    worksheet.write(row, 1, "Valor Base", bold_border)
+    worksheet.write(row, 2, "Valor do m³ adicional", bold_border)
     for tarifa in tarifas:
         row += 1
-        worksheet.merge_range(row, 0, row, 1, f"{tarifa['faixa_inicio']} - {tarifa['faixa_fim']}", merged_border_format)
-        worksheet.write(row, 2, tarifa['preco'], border_currency_format)
+        worksheet.write(row, 0, f"{tarifa['faixa_inicio']} - {tarifa['faixa_fim']}", border_format)
+        worksheet.write(row, 1, tarifa['valor_base'], border_currency_format)
+        worksheet.write(row, 2, tarifa['valor_adicional'], border_currency_format)
 
     # --- Quadro de Informações de Consumo da Concessionária ---
     row += 2

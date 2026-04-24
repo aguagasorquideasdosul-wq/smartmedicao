@@ -1,4 +1,4 @@
-from flask import Blueprint, Response, request, jsonify, send_file
+from flask import Blueprint, Response, request, jsonify, send_file, session
 import sqlite3
 import os
 import zipfile
@@ -14,7 +14,16 @@ progress = 0
 
 @bp_relatorios.route('/visualizar_global', methods=['GET'])
 def visualizar_relatorio_global():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     predio_id = request.args.get('predio_id')
+
+    # Verificar acesso ao prédio
+    allowed_predios = session.get('predio_ids', [])
+    if session.get('role') != 'admin' and int(predio_id) not in allowed_predios:
+        return jsonify({"status": "erro", "mensagem": "Acesso negado ao prédio."}), 403
+
     mes = request.args.get('mes_ano')
     tipo = request.args.get('tipo')
 
@@ -22,7 +31,12 @@ def visualizar_relatorio_global():
         return jsonify({"status": "erro", "mensagem": "Parâmetros predio_id, mes_ano e tipo são obrigatórios."}), 400
 
     try:
-        dados = relatorios_compute.coletar_dados_relatorio_global(mes, predio_id, tipo)
+        # Para moradores, filtrar apenas seus apartamentos
+        apto_ids = None
+        if session.get('role') == 'morador':
+            apto_ids = session.get('apto_ids', [])
+        
+        dados = relatorios_compute.coletar_dados_relatorio_global(mes, predio_id, tipo, apto_ids)
         return jsonify({"status": "ok", **dados})
     except Exception as e:
         return jsonify({"status": "erro", "mensagem": str(e)}), 500
@@ -40,11 +54,24 @@ def obter_progresso():
 
 @bp_relatorios.route('/gerar', methods=['POST'])
 def gerar_relatorio_predial():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     try:
         #Obter os dados da requisição
         data = request.get_json()
         tipo_relatorio = data.get('tipo_relatorio')
         predio_id = data.get('predio_id')
+
+        # Verificar acesso ao prédio
+        allowed_predios = session.get('predio_ids', [])
+        if session.get('role') != 'admin' and int(predio_id) not in allowed_predios:
+            return jsonify({"status": "erro", "mensagem": "Acesso negado ao prédio."}), 403
+
+        # Verificar se o usuário pode gerar XLS (apenas admin e admin_predio)
+        if tipo_relatorio == "global" and session.get('role') == 'morador':
+            return jsonify({"status": "erro", "mensagem": "Moradores não podem gerar relatórios XLS. Use a visualização em tela."}), 403
+
         mes_ano = data.get('mes_ano')
         tipo = data.get('tipo')
         apto = data.get('apto')
@@ -93,9 +120,18 @@ def gerar_relatorio_predial():
 
 @bp_relatorios.route('/histograma', methods=['GET'])
 def histograma():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     mes_ano = request.args.get('mes_ano')
     tipo = request.args.get('tipo')
     predio_id = request.args.get('predio_id')
+
+    # Verificar acesso ao prédio
+    allowed_predios = session.get('predio_ids', [])
+    if session.get('role') != 'admin' and int(predio_id) not in allowed_predios:
+        return jsonify({"status": "erro", "mensagem": "Acesso negado ao prédio."}), 403
+
     consumos = obter_consumos_por_mes(mes_ano, tipo, predio_id)
     faixas = agrupar_por_faixa(consumos)
     return jsonify(faixas)
@@ -141,8 +177,22 @@ def agrupar_por_faixa(consumos, faixa=5):
 
 @bp_relatorios.route('/scatter_agua_gas', methods=['GET'])
 def scatter_agua_gas():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
+    # Verificar se o usuário tem permissão para acessar relatórios avançados
+    user_role = session.get('role')
+    if user_role not in ('admin', 'admin_predio'):
+        return jsonify({"status": "erro", "mensagem": "Acesso negado. Apenas administradores podem acessar este relatório."}), 403
+
     mes_ano = request.args.get('mes_ano')
     predio_id = request.args.get('predio_id')
+
+    # Verificar acesso ao prédio
+    allowed_predios = session.get('predio_ids', [])
+    if user_role != 'admin' and int(predio_id) not in allowed_predios:
+        return jsonify({"status": "erro", "mensagem": "Acesso negado ao prédio."}), 403
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     # Busca consumo de água e gás para cada apartamento do prédio no mês
@@ -174,10 +224,26 @@ def scatter_agua_gas():
 
 @bp_relatorios.route('/historico_apto', methods=['GET'])
 def historico_apto():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     apto_id = request.args.get('apto_id')
-    tipo = request.args.get('tipo')
+
+    # Verificar acesso ao apartamento
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+    cursor.execute("SELECT predio_id FROM apartamentos WHERE id = ?", (apto_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"status": "erro", "mensagem": "Apartamento não encontrado."}), 404
+    predio_id = row[0]
+    allowed_predios = session.get('predio_ids', [])
+    if session.get('role') != 'admin' and predio_id not in allowed_predios:
+        conn.close()
+        return jsonify({"status": "erro", "mensagem": "Acesso negado ao apartamento."}), 403
+
+    tipo = request.args.get('tipo')
     cursor.execute("""
         SELECT c.mes_ano, c.consumo, ct.valor, ct.desconto
         FROM consumos c
@@ -198,9 +264,25 @@ def historico_apto():
 #agua e gas juntos no relatorio
 @bp_relatorios.route('/historico_agua_gas', methods=['GET'])
 def historico_agua_gas():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     apto_id = request.args.get('apto_id')
+
+    # Verificar acesso ao apartamento
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+    cursor.execute("SELECT predio_id FROM apartamentos WHERE id = ?", (apto_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"status": "erro", "mensagem": "Apartamento não encontrado."}), 404
+    predio_id = row[0]
+    allowed_predios = session.get('predio_ids', [])
+    if session.get('role') != 'admin' and predio_id not in allowed_predios:
+        conn.close()
+        return jsonify({"status": "erro", "mensagem": "Acesso negado ao apartamento."}), 403
+
     cursor.execute("""
         SELECT mes_ano,
                MAX(CASE WHEN tipo = 'agua' THEN consumo END) as consumo_agua,
@@ -224,9 +306,25 @@ def historico_agua_gas():
 
 @bp_relatorios.route('/historico_apto_completo', methods=['GET'])
 def historico_apto_completo():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     apto_id = request.args.get('apto_id')
+
+    # Verificar acesso ao apartamento (através do prédio)
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+    cursor.execute("SELECT predio_id FROM apartamentos WHERE id = ?", (apto_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"status": "erro", "mensagem": "Apartamento não encontrado."}), 404
+    predio_id = row[0]
+    allowed_predios = session.get('predio_ids', [])
+    if session.get('role') != 'admin' and predio_id not in allowed_predios:
+        conn.close()
+        return jsonify({"status": "erro", "mensagem": "Acesso negado ao apartamento."}), 403
+
     cursor.execute("""
         SELECT mes_ano, tipo, leitura_anterior, leitura_atual, consumo, valor, desconto
         FROM consumos
@@ -309,7 +407,21 @@ def heatmap_consumo():
 
 @bp_relatorios.route('/multirelatorio', methods=['GET'])
 def multirelatorio():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
+    # Verificar se o usuário tem permissão para acessar relatórios avançados
+    user_role = session.get('role')
+    if user_role not in ('admin', 'admin_predio'):
+        return jsonify({"status": "erro", "mensagem": "Acesso negado. Apenas administradores podem acessar este relatório."}), 403
+
     predio_id = request.args.get('predio_id')
+
+    # Verificar acesso ao prédio
+    allowed_predios = session.get('predio_ids', [])
+    if user_role != 'admin' and int(predio_id) not in allowed_predios:
+        return jsonify({"status": "erro", "mensagem": "Acesso negado ao prédio."}), 403
+
     mes_ano = request.args.get('mes_ano')
     tipo = request.args.get('tipo')  # agua, gas, agua_gas
     tipo_relatorio = request.args.get('tipo_relatorio')

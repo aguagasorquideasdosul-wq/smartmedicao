@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Usuários - SMART Medição</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
+    <style>
+        body { padding-top: 70px; }
+        .table-container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    </style>
+</head>
+<body>
+{% include 'navbar.html' %}
+<div class="container table-container">
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="card-title">Usuários</h3>
+                <a class="btn btn-primary" href="{{ url_for('bp_auth.register') }}"><i class="bi bi-person-plus"></i> Novo usuário</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>E-mail</th>
+                            <th>Função</th>
+                            <th>Prédios</th>
+                            <th>Apartamentos</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                            <tr>
+                                <td>{{ user[2] }}</td>
+                                <td>{{ user[1] }}</td>
+                                <td>{{ user[3] }}</td>
+                                <td>{{ user[5] }}</td>
+                                <td>{{ user[6] }}</td>
+                                <td>{{ 'Ativo' if user[4] else 'Inativo' }}</td>
+                                <td>
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('bp_auth.manage_user_associations', user_id=user[0]) }}">
+                                        <i class="bi bi-link-45deg"></i> Associações
+                                    </a>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center">Nenhum usuário encontrado.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

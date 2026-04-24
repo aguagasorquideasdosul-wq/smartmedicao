@@ -1,5 +1,5 @@
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import sqlite3
 import traceback
 import os
@@ -48,6 +48,9 @@ def importar_apartamentos():
 
 @bp_apartamentos.route('/listar', methods=['GET'])
 def listar_apartamentos():
+    if 'user_id' not in session:
+        return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
@@ -63,7 +66,23 @@ def listar_apartamentos():
     """
     params = []
 
-    if predio_id:
+    if session.get('role') == 'admin_predio':
+        predio_ids = session.get('predio_ids', [])
+        if not predio_ids:
+            conn.close()
+            return jsonify([])
+        placeholders = ','.join(['?'] * len(predio_ids))
+        query += f" AND a.predio_id IN ({placeholders})"
+        params.extend(predio_ids)
+    elif session.get('role') == 'morador':
+        apto_ids = session.get('apto_ids', [])
+        if not apto_ids:
+            conn.close()
+            return jsonify([])
+        placeholders = ','.join(['?'] * len(apto_ids))
+        query += f" AND a.id IN ({placeholders})"
+        params.extend(apto_ids)
+    elif predio_id:
         query += " AND a.predio_id = ?"
         params.append(predio_id)
 
@@ -135,6 +154,9 @@ def cadastrar_apartamento():
 
 @bp_apartamentos.route('/<int:id>', methods=['PUT'])
 def editar_apartamento(id):
+    if session.get('role') != 'admin':
+        return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
+
     data = request.get_json()
 
     conn = sqlite3.connect(DB_PATH)
@@ -160,6 +182,9 @@ def editar_apartamento(id):
 
 @bp_apartamentos.route('/<int:id>', methods=['DELETE'])
 def deletar_apartamento(id):
+    if session.get('role') != 'admin':
+        return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     print("procurando apto id " ,id)

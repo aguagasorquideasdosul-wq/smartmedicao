@@ -33,19 +33,38 @@ def criar_tabelas(conn):
             UNIQUE(nome_apto, predio_id)
         );
 
-        -- suporte login: tabela de usuários para autenticação de moradores, síndicos e administradores
+        -- suporte login: tabela de usuários para autenticação de moradores, administradores de prédio e administradores gerais
         CREATE TABLE IF NOT EXISTS usuarios (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT NOT NULL UNIQUE,
             nome TEXT NOT NULL,
             senha_hash TEXT NOT NULL,
-            role TEXT NOT NULL CHECK(role IN ('admin','sindico','morador')),
-            apto_id INTEGER,
-            predio_id INTEGER,
+            role TEXT NOT NULL CHECK(role IN ('admin','admin_predio','morador')),
+            permission_level INTEGER NOT NULL DEFAULT 1,
             ativo INTEGER DEFAULT 1,
-            criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (apto_id) REFERENCES apartamentos(id),
-            FOREIGN KEY (predio_id) REFERENCES predios(id)
+            redefinir_senha INTEGER NOT NULL DEFAULT 0,
+            logins_realizados INTEGER NOT NULL DEFAULT 0,
+            criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+
+        );
+
+        CREATE TABLE IF NOT EXISTS usuario_predio (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            predio_id INTEGER NOT NULL,
+            permission_level INTEGER NOT NULL DEFAULT 2,
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+            FOREIGN KEY (predio_id) REFERENCES predios(id),
+            UNIQUE(usuario_id, predio_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS usuario_apartamento (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            apartamento_id INTEGER NOT NULL,
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+            FOREIGN KEY (apartamento_id) REFERENCES apartamentos(id),
+            UNIQUE(usuario_id, apartamento_id)
         );
 
         CREATE TABLE IF NOT EXISTS medidores (

@@ -6,84 +6,114 @@
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
-    <!--script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script-->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">    
     <style>
-        body { padding-top: 70px;}
-        /*body { padding: 30px; max-width: 700px; margin: auto; }*/
+        body { padding-top: 70px; }
+        .section-card { border: 1px solid #dee2e6; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 2rem; background-color: #f8f9fa; }
+        .section-card.dark { background-color: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); }
+        .section-title { font-size: 1.3rem; font-weight: bold; margin-bottom: 1rem; color: #0d6efd; }
     </style>
 </head>
 <body>
     {% include 'navbar.html' %}
-    <div class="hero" >
-    <div class="container"> 
+    <div class="hero">
+    <div class="container">
     <h2><i class="bi bi-file-earmark-text"></i> Gerar Relatórios</h2>
-    <div class="d-flex justify-content-between mb-3">
+    <div class="d-flex justify-content-between mb-4">
         <a href="/" class="btn btn-blue-dark"><i class="bi bi-arrow-left-square"></i> Início</a>
     </div>
 
-    <form id="formGerarRelatorio">
-        <div class="mb-3">
-            <label for="tipoRelatorio" class="form-label">Tipo de Relatório</label>
-            <select id="tipoRelatorio" class="form-select" required>
-                <option value="unidades">Relatórios Individuais por Unidade</option>
-                <option value="global">Relatório Geral do Prédio</option>
-            </select>
-        </div>
-        <div class="mb-3">
-            <label for="predio" class="form-label">Prédio</label>
-            <select id="predio" class="form-select" required>
-                <option value="">Selecione um Prédio</option>
-            </select>
-        </div>
-        <div class="mb-3">
-            <label for="tipo" class="form-label">Tipo</label>
-            <select id="tipo" class="form-select" required>
-                <option value="agua">Água</option>
-                <option value="gas">Gás</option>
-            </select>
-        </div>
-        <div class="mb-3">
-            <label for="mesAno" class="form-label">Mês/Ano</label>
-            <input type="month" id="mesAno" class="form-control" required>
-        </div>
-        <div class="mb-3" id="apartamentoSection">
-            <label for="apto" class="form-label">Apartamento</label>
-            <select id="apto" class="form-select">
-                <option value="">Todos os Apartamentos</option>
-            </select>
-        </div>
-        <!--button type="submit" class="btn btn-primary">Mostrar Relatório</button-->
-        <!-- Mostrar Relatório na tela (novo) -->
-        <button type="button" id="btnMostrar" class="btn btn-primary">Mostrar Relatório</button>
+    <!-- SEÇÃO 1: RELATÓRIO GERAL DO PRÉDIO -->
+    <div class="section-card dark">
+        <div class="section-title"><i class="bi bi-building"></i> Relatório Geral do Prédio</div>
+        <form id="formRelatorioGlobal">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="predio1" class="form-label">Prédio</label>
+                    <select id="predio1" class="form-select" required>
+                        <option value="">Selecione um Prédio</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="tipo1" class="form-label">Tipo</label>
+                    <select id="tipo1" class="form-select" required>
+                        <option value="agua">Água</option>
+                        <option value="gas">Gás</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="mesAno1" class="form-label">Mês/Ano</label>
+                    <input type="month" id="mesAno1" class="form-control" required>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="btnMostrarGlobal" class="btn btn-primary"><i class="bi bi-eye"></i> Mostrar Relatório</button>
+                <button type="submit" id="btnDownloadXLS" class="btn btn-success"><i class="bi bi-download"></i> Download XLS</button>
+            </div>
+        </form>
+        <div id="mensagemGlobal" class="mt-3"></div>
+        <div id="relatorioVisualGlobal" class="mt-4"></div>
+        <button id="btnImprimirGlobal" class="btn btn-secondary mt-3" style="display:none;"><i class="bi bi-printer"></i> Imprimir</button>
+    </div>
 
-        <button type="submit" class="btn btn-primary">Download Relatório XLS</button>
-    </form>
-
-    <div id="mensagem" class="mt-3"></div>
-    
-    <!-- Container onde a visualização será renderizada -->
-    <div id="relatorioVisual" class="mt-4"></div>
-
-    <!-- Botão imprimir para a visualização -->
-    <button id="btnImprimirVisual" class="btn btn-secondary mt-3" style="display:none;">Imprimir Visualização</button>
-    
-    <div id="progressContainer" class="progress" style="display: none; height: 25px;">
-        <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-            0%
+    <!-- SEÇÃO 2: RELATÓRIOS INDIVIDUAIS POR UNIDADE -->
+    <div class="section-card dark">
+        <div class="section-title"><i class="bi bi-door-closed"></i> Relatórios Individuais por Unidade</div>
+        <p class="text-muted small">Gera PDFs mensais com foto do medidor. Para moradores, serão seus apartamentos; para administrador, do prédio selecionado.</p>
+        <form id="formRelatorioUnidades">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="predio2" class="form-label">Prédio</label>
+                    <select id="predio2" class="form-select" required>
+                        <option value="">Selecione um Prédio</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="tipo2" class="form-label">Tipo</label>
+                    <select id="tipo2" class="form-select" required>
+                        <option value="agua">Água</option>
+                        <option value="gas">Gás</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="mesAno2" class="form-label">Mês/Ano</label>
+                    <input type="month" id="mesAno2" class="form-control" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12 mb-3">
+                    <label for="apto2" class="form-label">Apartamento</label>
+                    <select id="apto2" class="form-select" required>
+                        <option value="">Todos os Apartamentos</option>
+                    </select>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-file-pdf"></i> Gerar e Download PDF</button>
+            </div>
+        </form>
+        <div id="mensagemUnidades" class="mt-3"></div>
+        <div id="progressContainerUnidades" class="progress mt-3" style="display: none; height: 25px;">
+            <div id="progressBarUnidades" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                0%
+            </div>
         </div>
     </div>
 
-
     <script>
-        // Carregar prédios no select
-        function carregarPredios() {
+        // ==================== CONFIGURAÇÃO DO USUÁRIO ====================
+        const userRole = '{{ session.get("role", "") }}';
+        const isMorador = userRole === 'morador';
+        
+        // ==================== FUNÇÕES AUXILIARES ====================
+        
+        function carregarPredios(selectId) {
             fetch("/api/predios/listar")
                 .then(r => r.json())
                 .then(predios => {
-                    const select = document.getElementById("predio");
+                    const select = document.getElementById(selectId);
                     select.innerHTML = '<option value="">Selecione um Prédio</option>';
                     predios.forEach(p => {
                         const opt = document.createElement("option");
@@ -91,20 +121,20 @@
                         opt.text = p.nome;
                         select.appendChild(opt);
                     });
-                });
+                })
+                .catch(err => console.error("Erro ao carregar prédios:", err));
         }
 
-        // Carregar apartamentos no select
-        function carregarApartamentos(predioId) {
+        function carregarApartamentos(predioId, selectId) {
             if (!predioId) {
-                document.getElementById("apto").innerHTML = '<option value="">Todos os Apartamentos</option>';
+                document.getElementById(selectId).innerHTML = '<option value="">Todos os Apartamentos</option>';
                 return;
             }
 
             fetch(`/api/apartamentos/listar?predio_id=${predioId}`)
                 .then(r => r.json())
                 .then(apartamentos => {
-                    const select = document.getElementById("apto");
+                    const select = document.getElementById(selectId);
                     select.innerHTML = '<option value="">Todos os Apartamentos</option>';
                     apartamentos.forEach(a => {
                         const opt = document.createElement("option");
@@ -112,219 +142,265 @@
                         opt.text = a.nome_apto;
                         select.appendChild(opt);
                     });
-                });
+                })
+                .catch(err => console.error("Erro ao carregar apartamentos:", err));
         }
 
-        // Mostrar ou ocultar a seção de apartamentos com base no tipo de relatório
-        document.getElementById("tipoRelatorio").addEventListener("change", function () {
-            const tipoRelatorio = this.value;
-            const apartamentoSection = document.getElementById("apartamentoSection");
+        // ==================== SEÇÃO 1: RELATÓRIO GERAL DO PRÉDIO ====================
 
-            if (tipoRelatorio === "global") {
-                // Ocultar a seção de apartamentos
-                apartamentoSection.style.display = "none";
-            } else {
-                // Mostrar a seção de apartamentos
-                apartamentoSection.style.display = "block";
+        document.getElementById("predio1").addEventListener("change", function () {
+            carregarApartamentos(this.value, "apto2");
+        });
+
+        document.getElementById("btnMostrarGlobal").addEventListener("click", function () {
+            const predio_id = document.getElementById("predio1").value;
+            const tipo = document.getElementById("tipo1").value;
+            const mes_ano = document.getElementById("mesAno1").value;
+
+            if (!predio_id || !tipo || !mes_ano) {
+                showMessage("mensagemGlobal", "Selecione prédio, tipo e mês.", "warning");
+                return;
             }
+
+            showMessage("mensagemGlobal", "Carregando visualização...", "info");
+            fetch(`/api/relatorios/visualizar_global?predio_id=${predio_id}&mes_ano=${mes_ano}&tipo=${tipo}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status !== "ok") {
+                        showMessage("mensagemGlobal", "Erro: " + (data.mensagem || "Resposta inválida"), "danger");
+                        return;
+                    }
+                    renderizarVisualizacaoGlobal(data);
+                    showMessage("mensagemGlobal", "", "");
+                    document.getElementById("btnImprimirGlobal").style.display = "inline-block";
+                })
+                .catch(err => {
+                    console.error(err);
+                    showMessage("mensagemGlobal", "Erro ao carregar visualização.", "danger");
+                });
         });
 
-        // Inicializar a visibilidade com base no valor inicial do tipo de relatório
-        document.addEventListener("DOMContentLoaded", function () {
-            const tipoRelatorio = document.getElementById("tipoRelatorio").value;
-            const apartamentoSection = document.getElementById("apartamentoSection");
-
-            if (tipoRelatorio === "global") {
-                apartamentoSection.style.display = "none";
-            } else {
-                apartamentoSection.style.display = "block";
-            }
-        });
-
-        // Atualizar apartamentos ao selecionar um prédio
-        document.getElementById("predio").addEventListener("change", function () {
-            carregarApartamentos(this.value);
-        });
-
-        document.getElementById("formGerarRelatorio").addEventListener("submit", async function (event) {
+        document.getElementById("formRelatorioGlobal").addEventListener("submit", async function (event) {
             event.preventDefault();
 
-
-            // Dados do relatório
             const relatorio = {
-                tipo_relatorio: document.getElementById("tipoRelatorio").value,
-                predio_id: document.getElementById("predio").value,
-                tipo: document.getElementById("tipo").value,
-                mes_ano: document.getElementById("mesAno").value,
-                apto: document.getElementById("apto").value || null
+                tipo_relatorio: "global",
+                predio_id: document.getElementById("predio1").value,
+                tipo: document.getElementById("tipo1").value,
+                mes_ano: document.getElementById("mesAno1").value,
+                apto: null
             };
 
-            if(relatorio.tipo_relatorio === "unidades") {
-                
-                const progressContainer = document.getElementById("progressContainer");
-                const progressBar = document.getElementById("progressBar");
-                progressContainer.style.display = "block";
-
-                // Iniciar a atualização da barra de progresso
-                const intervalId = setInterval(() => {
-                    fetch("/api/relatorios/progresso")
-                        .then(response => response.json())
-                        .then(data => {
-                            const progress = data.progresso;
-                            progressBar.style.width = `${progress}%`;
-                            progressBar.innerText = `${progress}%`;
-
-                            // Finalizar a barra de progresso quando atingir 100%
-                            if (progress === 100) {
-                                clearInterval(intervalId);
-                            }
-                        })
-                        .catch(error => {
-                            console.error("Erro ao obter o progresso:", error);
-                            clearInterval(intervalId);
-                        });
-                }, 500); // Atualiza a cada 500ms            
+            if (!relatorio.predio_id || !relatorio.tipo || !relatorio.mes_ano) {
+                showMessage("mensagemGlobal", "Preencha todos os campos.", "warning");
+                return;
             }
-            
-            // Enviar os dados para a API
-            fetch("/api/relatorios/gerar", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(relatorio)
-            })
-            .then(response => {
+
+            showMessage("mensagemGlobal", "Gerando XLS...", "info");
+
+            try {
+                const response = await fetch("/api/relatorios/gerar", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(relatorio)
+                });
+
                 if (!response.ok) {
-                    throw new Error("Erro ao gerar os relatórios.");
+                    showMessage("mensagemGlobal", "Erro ao gerar XLS.", "danger");
+                    return;
                 }
 
-                // Retornar o response e o blob
-                return response.blob().then(blob => ({ blob, response }));
-            })
-            .then(({ blob, response }) => {
-                // Criar um link para download
+                const blob = await response.blob();
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement("a");
-
-                // Extrair o nome do arquivo do cabeçalho Content-Disposition
                 const contentDisposition = response.headers.get("Content-Disposition");
-                const filename = contentDisposition ? contentDisposition.split("filename=")[1] : "relatorios.zip";
-
+                const filename = contentDisposition ? contentDisposition.split("filename=")[1].replace(/"/g, "") : "relatorio_global.xlsx";
+                
                 a.href = url;
-                a.download = filename.replace(/"/g, ""); // Nome do arquivo para download
+                a.download = filename;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
-            })
-            .catch(error => {
+                window.URL.revokeObjectURL(url);
+
+                showMessage("mensagemGlobal", "Download concluído!", "success");
+            } catch (error) {
                 console.error(error);
-                alert("Erro ao gerar os relatórios.");
-            })
-            .finally(() => {
-                // Ocultar a mensagem de carregamento
-                //loadingMessage.style.display = "none";
-                // Ocultar a barra de progresso após o término
+                showMessage("mensagemGlobal", "Erro ao gerar o download.", "danger");
+            }
+        });
+
+        document.getElementById("btnImprimirGlobal").addEventListener("click", function () {
+            window.print();
+        });
+
+        function renderizarVisualizacaoGlobal(data) {
+            const unidades = data.unidades || [];
+            const dados_condo = data.dados_condominio || {};
+            const tarifas = data.tarifas || [];
+            const preco_m3 = data.preco_m3;
+            const metodo = data.metodo_tarifario;
+            const desconto = data.desconto_tarifa_minima;
+
+            let html = `<h4>Relatório: ${dados_condo.nome || ''} — ${dados_condo.data || ''}</h4>`;
+            html += `<div><strong>Síndico:</strong> ${dados_condo.sindico || ''} &nbsp; <strong>Método Tarifário:</strong> ${metodo}</div>`;
+            
+            if (desconto !== null && desconto !== undefined) {
+                html += `<div><strong>Desconto tarifa mínima:</strong> R$ ${Number(desconto).toFixed(2)}</div>`;
+            }
+            if (preco_m3 !== null && preco_m3 !== undefined) {
+                html += `<div><strong>Valor do m³:</strong> R$ ${Number(preco_m3).toFixed(4)}</div>`;
+            }
+
+            const faturas = (dados_condo.fatura_concessionaria || []);
+            if (faturas.length) {
+                html += `<h5 class="mt-3">Informações de Consumo da Concessionária (última fatura)</h5>`;
+                const f = faturas[0];
+                html += `<div class="tabela-fatura-vertical-wrapper">`;
+                html += `<table class="tabela-fatura-vertical"><tbody>`;
+                html += `<tr><td class="label">Leitura Anterior</td><td class="value">${f[0] ?? '-'}</td></tr>`;
+                html += `<tr><td class="label">Leitura Atual</td><td class="value">${f[1] ?? '-'}</td></tr>`;
+                html += `<tr><td class="label">Volume Faturado m³</td><td class="value">${f[2] ?? '-'}</td></tr>`;
+                html += `<tr><td class="label">Volume Residual m³</td><td class="value">${f[4] ?? '-'}</td></tr>`;
+                html += `<tr><td class="label">Valor Total R$</td><td class="value">${f[3] !== null && f[3] !== undefined ? Number(f[3]).toFixed(2) : '-'}</td></tr>`;
+                html += `</tbody></table></div>`;
+            }
+
+            if (tarifas.length) {
+                html += `<h5 class="mt-3">Tabela Tarifária da Concessionária</h5><table class="table table-sm"><thead><tr><th>Faixa</th><th>Valor Base</th><th>Valor do m<sup>3</sup> adicional</th></tr></thead><tbody>`;
+                tarifas.forEach(t => {
+                    html += `<tr><td>${t.faixa_inicio} - ${t.faixa_fim}</td><td>R$ ${Number(t.valor_base).toFixed(2)}</td><td>R$ ${Number(t.valor_adicional).toFixed(2)}</td></tr>`;
+                });
+                html += `</tbody></table>`;
+            }
+
+            html += `<div class="relatorio-tabela" style="max-height: 480px; overflow-y: auto;">
+                <table class="table table-striped"><thead><tr>
+                <th>Unidade</th><th>Leitura Anterior</th><th>Leitura Atual</th><th>Consumo</th><th>Valor</th><th>Desconto</th>
+            </tr></thead><tbody>`;
+            
+            unidades.forEach(u => {
+                html += `<tr>
+                    <td>${u.unidade}</td>
+                    <td>${u.leitura_anterior ?? '-'}</td>
+                    <td>${u.leitura_atual ?? '-'}</td>                
+                    <td>${u.consumo ?? '-'}</td>
+                    <td>${u.valor !== null && u.valor !== undefined ? Number(u.valor).toFixed(2) : '-'}</td>
+                    <td>${u.desconto !== null && u.desconto !== undefined ? Number(u.desconto).toFixed(2) : '-'}</td>
+                </tr>`;
+            });
+            html += `</tbody></table></div>`;
+
+            document.getElementById("relatorioVisualGlobal").innerHTML = html;
+        }
+
+        // ==================== SEÇÃO 2: RELATÓRIOS INDIVIDUAIS ====================
+
+        document.getElementById("predio2").addEventListener("change", function () {
+            carregarApartamentos(this.value, "apto2");
+        });
+
+        document.getElementById("formRelatorioUnidades").addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const predio_id = document.getElementById("predio2").value;
+            const tipo = document.getElementById("tipo2").value;
+            const mes_ano = document.getElementById("mesAno2").value;
+            const apto = document.getElementById("apto2").value || null;
+
+            if (!predio_id || !tipo || !mes_ano) {
+                showMessage("mensagemUnidades", "Preencha todos os campos obrigatórios.", "warning");
+                return;
+            }
+
+            const relatorio = {
+                tipo_relatorio: "unidades",
+                predio_id: predio_id,
+                tipo: tipo,
+                mes_ano: mes_ano,
+                apto: apto
+            };
+
+            const progressContainer = document.getElementById("progressContainerUnidades");
+            const progressBar = document.getElementById("progressBarUnidades");
+            progressContainer.style.display = "block";
+            progressBar.style.width = "0%";
+            progressBar.innerText = "0%";
+
+            showMessage("mensagemUnidades", "Gerando PDFs...", "info");
+
+            // Monitorar progresso
+            const intervalId = setInterval(() => {
+                fetch("/api/relatorios/progresso")
+                    .then(response => response.json())
+                    .then(data => {
+                        progressBar.style.width = `${data.progresso}%`;
+                        progressBar.innerText = `${data.progresso}%`;
+                    })
+                    .catch(err => console.error("Erro ao obter progresso:", err));
+            }, 500);
+
+            try {
+                const response = await fetch("/api/relatorios/gerar", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(relatorio)
+                });
+
                 clearInterval(intervalId);
                 progressContainer.style.display = "none";
-            });
-        });
 
-
-    document.getElementById("btnMostrar").addEventListener("click", function () {
-        const predio_id = document.getElementById("predio").value;
-        const tipo = document.getElementById("tipo").value;
-        const mes_ano = document.getElementById("mesAno").value;
-        if (!predio_id || !tipo || !mes_ano) {
-            alert("Selecione prédio, tipo e mês.");
-            return;
-        }
-        document.getElementById("mensagem").innerText = "Carregando visualização...";
-        fetch(`/api/relatorios/visualizar_global?predio_id=${predio_id}&mes_ano=${mes_ano}&tipo=${tipo}`)
-            .then(r => r.json())
-            .then(data => {
-                if (data.status !== "ok") {
-                    document.getElementById("mensagem").innerText = "Erro: " + (data.mensagem || "Resposta inválida");
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    showMessage("mensagemUnidades", "Erro: " + (errorData.mensagem || "Erro ao gerar relatórios."), "danger");
                     return;
                 }
-                renderizarVisualizacaoGlobal(data);
-                document.getElementById("mensagem").innerText = "";
-                document.getElementById("btnImprimirVisual").style.display = "inline-block";
-            })
-            .catch(err => {
-                console.error(err);
-                document.getElementById("mensagem").innerText = "Erro ao carregar visualização.";
-            });
-    });
 
-    function renderizarVisualizacaoGlobal(data) {
-        const unidades = data.unidades || [];
-        const dados_condo = data.dados_condominio || {};
-        const tarifas = data.tarifas || [];
-        const preco_m3 = data.preco_m3;
-        const metodo = data.metodo_tarifario;
-        const desconto = data.desconto_tarifa_minima;
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                const contentDisposition = response.headers.get("Content-Disposition");
+                const filename = contentDisposition ? contentDisposition.split("filename=")[1].replace(/"/g, "") : "relatorios.zip";
+                
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
 
-        let html = `<h4>Relatório: ${dados_condo.nome || ''} — ${dados_condo.data || ''}</h4>`;
-        html += `<div><strong>Síndico:</strong> ${dados_condo.sindico || ''} &nbsp; <strong>Método Tarifário:</strong> ${metodo}</div>`;
-        if (desconto !== null && desconto !== undefined) {
-            html += `<div><strong>Desconto tarifa mínima:</strong> R$ ${Number(desconto).toFixed(2)}</div>`;
-        }
-        if (preco_m3 !== null && preco_m3 !== undefined) {
-            html += `<div><strong>Valor do m³:</strong> R$ ${Number(preco_m3).toFixed(4)}</div>`;
-        }
-
-        // Tabela separada com dados da concessionária (formato vertical)
-        const faturas = (dados_condo.fatura_concessionaria || []);
-        if (faturas.length) {
-            html += `<h5 class="mt-3">Informações de Consumo da Concessionária (última fatura)</h5>`;
-            // usa só a primeira entrada (já ordenada desc no backend => faturas[0] é a última)
-            const f = faturas[0];
-            html += `<div class="tabela-fatura-vertical-wrapper">`;
-            html += `<table class="tabela-fatura-vertical"><tbody>`;
-            html += `<tr><td class="label">Leitura Anterior</td><td class="value">${f[0] ?? '-'}</td></tr>`;
-            html += `<tr><td class="label">Leitura Atual</td><td class="value">${f[1] ?? '-'}</td></tr>`;
-            html += `<tr><td class="label">Volume Faturado m³</td><td class="value">${f[2] ?? '-'}</td></tr>`;
-            html += `<tr><td class="label">Volume Residual m³</td><td class="value">${f[4] ?? '-'}</td></tr>`;
-            html += `<tr><td class="label">Valor Total R$</td><td class="value">${f[3] !== null && f[3] !== undefined ? Number(f[3]).toFixed(2) : '-'}</td></tr>`;
-            html += `</tbody></table></div>`;
-        }
-
-        // Tabela de tarifas
-        if (tarifas.length) {
-            html += `<h5 class="mt-3">Tabela Tarifária</h5><table class="table table-sm"><thead><tr><th>Faixa</th><th>Preço</th></tr></thead><tbody>`;
-            tarifas.forEach(t => {
-                html += `<tr><td>${t.faixa_inicio} - ${t.faixa_fim}</td><td>R$ ${Number(t.preco).toFixed(2)}</td></tr>`;
-            });
-            html += `</tbody></table>`;
-        }
-        // Tabela principal
-                 
-        html += `<div class="relatorio-tabela" style="max-height: 480px; overflow-y: auto;">
-            <table class="table table-striped"><thead><tr>
-            <th>Unidade</th><th>Leitura Atual</th><th>Leitura Anterior</th><th>Consumo</th><th>Valor</th><th>Desconto</th>
-        </tr></thead><tbody>`;
-        unidades.forEach(u => {
-            html += `<tr>
-                <td>${u.unidade}</td>
-                <td>${u.leitura_atual ?? '-'}</td>
-                <td>${u.leitura_anterior ?? '-'}</td>                
-                <td>${u.consumo ?? '-'}</td>
-                <td>${u.valor !== null && u.valor !== undefined ? Number(u.valor).toFixed(2) : '-'}</td>
-                <td>${u.desconto !== null && u.desconto !== undefined ? Number(u.desconto).toFixed(2) : '-'}</td>
-            </tr>`;
+                showMessage("mensagemUnidades", "Download concluído com sucesso!", "success");
+            } catch (error) {
+                clearInterval(intervalId);
+                progressContainer.style.display = "none";
+                console.error(error);
+                showMessage("mensagemUnidades", "Erro ao gerar o download: " + error.message, "danger");
+            }
         });
-        html += `</tbody></table></div>`;
 
+        // ==================== FUNÇÃO AUXILIAR PARA MENSAGENS ====================
 
-        document.getElementById("relatorioVisual").innerHTML = html;
-    }
+        function showMessage(elementId, message, type) {
+            const elem = document.getElementById(elementId);
+            if (!message) {
+                elem.innerHTML = '';
+                return;
+            }
+            const alertClass = type ? `alert alert-${type}` : '';
+            elem.innerHTML = `<div class="${alertClass}" role="alert">${message}</div>`;
+        }
 
-    // imprimir apenas a visualização
-    document.getElementById("btnImprimirVisual").addEventListener("click", function () {
-        window.print();
-    });
+        // ==================== INICIALIZAÇÃO ====================
 
-        // Inicializar a página carregando os prédios
-      carregarPredios();
+        document.addEventListener("DOMContentLoaded", function () {
+            carregarPredios("predio1");
+            carregarPredios("predio2");
+            
+            // Ocultar botão de download XLS para moradores
+            if (isMorador) {
+                document.getElementById("btnDownloadXLS").style.display = "none";
+            }
+        });
     </script>
 
 </body>

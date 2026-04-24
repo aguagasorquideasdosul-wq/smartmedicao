@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import sqlite3
 from config import DB_PATH
 
@@ -9,6 +9,9 @@ bp_consumos = Blueprint('bp_consumos', __name__, url_prefix='/api/consumos')
 @bp_consumos.route('/listar', methods=['GET'])
 def listar_consumos():
     try:
+        if 'user_id' not in session:
+            return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
+
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
 
@@ -26,7 +29,19 @@ def listar_consumos():
             WHERE 1=1
         """
         params = []
-        if predio_id:
+        if session.get('role') == 'admin_predio':
+            cursor.execute("SELECT id FROM predios WHERE LOWER(email) = ?", (session.get('user_email'),))
+            allowed = [row[0] for row in cursor.fetchall()]
+            if not allowed:
+                conn.close()
+                return jsonify([])
+            placeholders = ','.join(['?'] * len(allowed))
+            query += f" AND p.id IN ({placeholders})"
+            params.extend(allowed)
+        elif session.get('role') == 'morador':
+            query += " AND LOWER(a.email) = ?"
+            params.append(session.get('user_email'))
+        elif predio_id:
             query += " AND p.id = ?"
             params.append(predio_id)
         if nome_apto:

@@ -2,17 +2,21 @@ import sys
 import os
 import sqlite3
 
-# Adiciona o caminho para o backend
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../backend')))
+# Adiciona o caminho para o root do projeto e para o backend
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 
 from flask import Flask, render_template
-from config import DB_PATH
-from database import criar_tabelas
+from backend.config import DB_PATH, DB_TYPE
+from backend.database import criar_tabelas
 
-# Criação das tabelas no banco de dados
-conn = sqlite3.connect(DB_PATH)
-criar_tabelas(conn)
-conn.close()
+# Criação das tabelas apenas quando usamos SQLite local
+if DB_TYPE == 'sqlite':
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    criar_tabelas(conn)
+    conn.close()
 
 # Inicializa app Flask
 app = Flask(__name__)
@@ -31,7 +35,7 @@ from backend.routes.consumos import bp_consumos
 from backend.routes.tarifas_unidades import bp_tarifas_unidades
 from backend.routes.relatorios import bp_relatorios
 #login data
-from backend.routes.auth import bp_auth, login_required
+from backend.routes.auth import bp_auth, login_required, role_required
 
 app.register_blueprint(bp_predios)
 app.register_blueprint(bp_apartamentos)
@@ -46,6 +50,10 @@ app.register_blueprint(bp_relatorios)
 #login data
 app.register_blueprint(bp_auth)
 
+#TEM QUE SAIR ESSA LINHA DE AQUI, SÓ PARA TESTE
+#from werkzeug.security import generate_password_hash
+#print(generate_password_hash("GxHp48$*", method="pbkdf2:sha256", salt_length=16))
+
 # Rota principal
 @app.route('/')
 #login data
@@ -55,6 +63,8 @@ def index():
 
 # Páginas HTML estáticas
 @app.route('/cadastro/predio')
+@login_required
+@role_required(['admin'])
 def pagina_cadastro_predio():
     return render_template('cadastro_predio.html')
 
@@ -67,6 +77,8 @@ def pagina_listar_apartamentos():
     return render_template('listar_apartamentos.html')
 
 @app.route('/cadastro/apartamento')
+@login_required
+@role_required(['admin'])
 def pagina_cadastro_apartamento():
     return render_template('cadastro_apartamento.html')
 
@@ -75,6 +87,8 @@ def pagina_listar_medidores():
     return render_template('listar_medidores.html')
 
 @app.route('/cadastro/medidor')
+@login_required
+@role_required(['admin'])
 def pagina_cadastro_medidor():
     return render_template('cadastro_medidor.html')
 
@@ -83,6 +97,8 @@ def pagina_listar_tarifas_consecionaria():
     return render_template('listar_tarifas_consecionaria.html')
 
 @app.route('/cadastro/tarifa_consecionaria')
+@login_required
+@role_required(['admin'])
 def pagina_cadastro_tarifa_consecionaria():
     return render_template('cadastro_tarifa_consecionaria.html')
 
@@ -91,6 +107,8 @@ def pagina_listar_faturas_prediais():
     return render_template('listar_faturas_prediais.html')
 
 @app.route('/cadastro/fatura_predial')
+@login_required
+@role_required(['admin'])
 def pagina_cadastro_fatura_predial():
     return render_template('cadastro_fatura_predial.html')
 
@@ -99,6 +117,8 @@ def pagina_listar_metodos_calculo():
     return render_template('listar_metodos_calculo.html')
 
 @app.route('/cadastro/metodo_calculo')
+@login_required
+@role_required(['admin'])
 def pagina_cadastro_metodo_calculo():
     return render_template('cadastro_metodo_calculo.html')
 
@@ -107,6 +127,8 @@ def pagina_listar_leituras():
     return render_template('listar_leituras.html')
 
 @app.route('/cadastro/leituras')
+@login_required
+@role_required(['admin'])
 def pagina_cadastro_leituras():
     return render_template('cadastro_leituras.html')
 
@@ -115,6 +137,8 @@ def pagina_listar_consumos():
     return render_template('listar_consumos.html')
 
 @app.route('/calculos/consumos')
+@login_required
+@role_required(['admin'])
 def pagina_calculos_consumos():
     return render_template('calculo_consumos.html')
 
@@ -123,6 +147,8 @@ def pagina_listar_tarifas_unidades():
     return render_template('listar_tarifas_unidades.html')
 
 @app.route('/calculos/tarifas_unidades')
+@login_required
+@role_required(['admin'])
 def pagina_calculos_tarifas_unidades():
     return render_template('calculo_tarifas_unidades.html')
 
