@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 import os
 from werkzeug.utils import secure_filename
 from backend.scripts.importers.import_leituras import import_dados
+from backend.scripts.r2_storage import upload_to_r2
 
 from backend.db import get_connection
 
@@ -98,6 +99,101 @@ def listar_leituras():
         } for row in rows
     ]
     return jsonify(resultado)
+
+@bp_leituras.route('/upload-imagem/<int:leitura_id>', methods=['POST'])
+def upload_imagem_leitura(leitura_id):
+    """Upload de imagem para uma leitura específica"""
+    try:
+        # Verificar se a leitura existe e obter dados
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT l.id, l.tipo, l.mes_ano, l.data_leitura, a.nome_apto, p.id as predio_id
+            FROM leituras l
+            JOIN apartamentos a ON l.apto_id = a.id
+            JOIN predios p ON a.predio_id = p.id
+            WHERE l.id = ?
+        """, (leitura_id,))
+
+        leitura = cursor.fetchone()
+        if not leitura:
+            conn.close()
+            return jsonify({"status": "erro", "mensagem": "Leitura não encontrada"}), 404
+
+        leitura_data = {
+            'id': leitura[0],
+            'tipo': leitura[1],
+            'mes_ano': leitura[2],
+            'data_leitura': leitura[3],
+            'apto': leitura[4],
+            'predio_id': leitura[5]
+        }
+
+        # Verificar se arquivo foi enviado
+        if 'imagem' not in request.files:
+            conn.close()
+            return jsonify({"status": "erro", "mensagem": "Nenhuma imagem enviada"}), 400
+
+        file = request.files['imagem']
+        if file.filename == '':
+            conn.close()
+            return jsonify({"status": "erro", "mensagem": "Nome de arquivo vazio"}), 400
+
+        # Validar tipo de arquivo
+        if not file.filename.lower().endswith(('.png', '.jpg', '.jpeg')):
+            conn.close()
+            return jsonify({"status": "erro", "mensagem": "Apenas arquivos PNG e JPG são permitidos"}), 400
+
+        # Preparar estrutura de pastas e nome do arquivo
+        tipo_capitalizado = leitura_data['tipo'].capitalize()
+        ano, mes = leitura_data['mes_ano'].split('-')
+        pasta_mes = f"{mes}-{ano}"
+
+        # Nome do arquivo mantendo a convenção atual
+        nome_arquivo = f"{tipo_capitalizado}-{leitura_data['apto']}-{leitura_data['data_leitura'].strftime('%d-%m-%Y')}.jpg"
+
+        # Caminho do objeto no R2
+        object_key = f"predio-{leitura_data['predio_id']:03d}/{leitura_data['tipo']}/{pasta_mes}/{nome_arquivo}"
+
+        # Salvar temporariamente
+        temp_path = os.path.join("temp", secure_filename(file.filename))
+        os.makedirs("temp", exist_ok=True)
+        file.save(temp_path)
+
+        # Upload para R2
+        try:
+            url = upload_to_r2(temp_path, object_key)
+        except Exception as e:
+            os.remove(temp_path)
+            conn.close()
+            return jsonify({"status": "erro", "mensagem": f"Erro no upload: {str(e)}"}), 500
+
+        # Salvar no banco
+        cursor.execute("""
+            INSERT INTO leitura_imagens (leitura_id, url, tipo)
+            VALUES (?, ?, ?)
+            ON CONFLICT (leitura_id) DO UPDATE SET
+                url = EXCLUDED.url,
+                tipo = EXCLUDED.tipo,
+                criado_em = CURRENT_TIMESTAMP
+        """, (leitura_id, url, leitura_data['tipo']))
+
+        conn.commit()
+        conn.close()
+
+        # Limpar arquivo temporário
+        os.remove(temp_path)
+
+        return jsonify({
+            "status": "ok",
+            "mensagem": "Imagem enviada com sucesso",
+            "url": url,
+            "object_key": object_key
+        }), 200
+
+    except Exception as e:
+        return jsonify({"status": "erro", "mensagem": str(e)}), 500
 
 @bp_leituras.route('/cadastrar', methods=['POST'])
 def cadastrar_leitura():

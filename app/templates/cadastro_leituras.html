@@ -53,6 +53,11 @@
             <label for="valor" class="form-label">Valor</label>
             <input type="number" id="valor" class="form-control" step="0.01" required>
         </div>
+        <div class="mb-3">
+            <label for="imagem" class="form-label">Foto do Medidor (opcional)</label>
+            <input type="file" id="imagem" class="form-control" accept="image/*">
+            <div id="preview" class="mt-2" style="max-width: 300px;"></div>
+        </div>
         <button type="submit" class="btn btn-success">Cadastrar</button>
     </form>
     
@@ -137,10 +142,61 @@
                 const msgDiv = document.getElementById("mensagem");
                 msgDiv.innerHTML = `<div class="alert alert-${resp.status === "ok" ? "success" : "danger"}">${resp.mensagem}</div>`;
                 if (resp.status === "ok") {
-                    document.getElementById("formLeitura").reset();
+                    // Se há imagem para upload, fazer upload
+                    const imagemInput = document.getElementById("imagem");
+                    if (imagemInput.files[0]) {
+                        uploadImagem(resp.leitura_id, imagemInput.files[0]);
+                    } else {
+                        // Limpar formulário se não há imagem
+                        document.getElementById("formLeitura").reset();
+                        document.getElementById("preview").innerHTML = "";
+                    }
                 }
             });
         });
+
+        // Preview da imagem
+        document.getElementById("imagem").addEventListener("change", function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById("preview").innerHTML =
+                        `<img src="${e.target.result}" class="img-thumbnail" style="max-width: 200px;">`;
+                };
+                reader.readAsDataURL(file);
+            } else {
+                document.getElementById("preview").innerHTML = "";
+            }
+        });
+
+        // Função para upload de imagem
+        function uploadImagem(leituraId, file) {
+            const formData = new FormData();
+            formData.append("imagem", file);
+
+            const msgDiv = document.getElementById("mensagem");
+            msgDiv.innerHTML += '<div class="alert alert-info mt-2">Enviando imagem...</div>';
+
+            fetch(`/api/leituras/upload-imagem/${leituraId}`, {
+                method: "POST",
+                body: formData
+            })
+            .then(r => r.json())
+            .then(resp => {
+                if (resp.status === "ok") {
+                    msgDiv.innerHTML += `<div class="alert alert-success mt-2">Imagem enviada: <a href="${resp.url}" target="_blank">Ver imagem</a></div>`;
+                } else {
+                    msgDiv.innerHTML += `<div class="alert alert-warning mt-2">Erro no upload: ${resp.mensagem}</div>`;
+                }
+                // Limpar formulário
+                document.getElementById("formLeitura").reset();
+                document.getElementById("preview").innerHTML = "";
+            })
+            .catch(error => {
+                msgDiv.innerHTML += `<div class="alert alert-danger mt-2">Erro na rede: ${error.message}</div>`;
+            });
+        }
 
 
     // Função para importar CSV

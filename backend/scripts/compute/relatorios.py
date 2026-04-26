@@ -262,34 +262,58 @@ def buscar_ultimos_consumos(cursor, id_predio, tipo, apto, mes):
 def get_image_path(mes, id_predio, tipo, apto):
     """
     Localiza o caminho da imagem de um medidor com base no mês, ID do prédio, tipo e apartamento.
+    Retorna URL do R2 se disponível, senão None.
     :param mes: Mês no formato 'YYYY-MM'.
     :param id_predio: ID do prédio.
     :param tipo: Tipo do medidor ('agua' ou 'gas').
     :param apto: Nome do apartamento (ex.: '101A').
-    :return: Caminho completo da imagem ou None se não encontrada.
+    :return: URL da imagem ou None se não encontrada.
     """
-    # Caminho base onde as imagens estão armazenadas
-    base_path = "d:/ORQUIDEAS/medidores_app/imagens_medidores"
+    try:
+        from backend.db import get_connection
 
-    # Converter o formato do mês para o formato da pasta (ex.: '2025-02')
-    ano, mes_num = mes.split("-")
-    pasta_mes = f"{ano}-{mes_num}"
+        conn = get_connection()
+        cursor = conn.cursor()
 
-    # Nome esperado do arquivo
-    nome_arquivo = f"{tipo.capitalize()}-{apto}-{pasta_mes}.jpg"
+        # Buscar imagem no banco baseada no mês e apartamento
+        cursor.execute("""
+            SELECT li.url
+            FROM leitura_imagens li
+            JOIN leituras l ON li.leitura_id = l.id
+            JOIN apartamentos a ON l.apto_id = a.id
+            WHERE a.predio_id = ?
+              AND LOWER(a.nome_apto) = LOWER(?)
+              AND LOWER(l.tipo) = LOWER(?)
+              AND l.mes_ano = ?
+            ORDER BY li.criado_em DESC
+            LIMIT 1
+        """, (id_predio, apto, tipo, mes))
 
-    # Caminho completo da pasta do tipo de medidor
-    pasta_tipo = os.path.join(base_path, f"predio_{id_predio}", tipo, pasta_mes)
+        result = cursor.fetchone()
+        conn.close()
 
-    # Caminho completo do arquivo
-    caminho_imagem = os.path.join(pasta_tipo, nome_arquivo)
+        if result:
+            return result[0]  # URL da imagem
 
-    # Verificar se o arquivo existe
-    if os.path.exists(caminho_imagem):
-        return caminho_imagem
-    else:
-        print(f"[INFO] Imagem não encontrada: {caminho_imagem}")
-        return None
+    except Exception as e:
+        print(f"[INFO] Erro ao buscar imagem no banco: {e}")
+
+    # Fallback: tentar caminho local (para desenvolvimento)
+    try:
+        base_path = "d:/ORQUIDEAS/medidores_app/imagens_medidores"
+        ano, mes_num = mes.split("-")
+        pasta_mes = f"{mes_num}-{ano}"
+        nome_arquivo = f"{tipo.capitalize()}-{apto}-{pasta_mes}.jpg"
+        pasta_tipo = os.path.join(base_path, f"predio_{id_predio}", tipo, pasta_mes)
+        caminho_imagem = os.path.join(pasta_tipo, nome_arquivo)
+
+        if os.path.exists(caminho_imagem):
+            return caminho_imagem
+    except:
+        pass
+
+    print(f"[INFO] Imagem não encontrada para {tipo} {apto} {mes}")
+    return None
 
 def gerar_relatorio_test():
 
