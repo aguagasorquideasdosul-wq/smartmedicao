@@ -148,6 +148,71 @@ medidores_app/
 │   ├── app.py
 │   └── templates/
 ├── migration_postgres.sql
+├── render.yaml (novo - configuração para Render)
+├── .renderignore (novo - arquivos excluídos do deploy)
+└── .env.example (exemplo de variáveis de ambiente)
+
+## 🚀 Opção Alternativa: Render + Supabase + Cloudflare R2
+
+### 1. Configurar Supabase (Banco PostgreSQL)
+Siga os mesmos passos da seção Railway acima para configurar o Supabase.
+
+### 2. Configurar Cloudflare R2 (Armazenamento de Imagens)
+Siga os mesmos passos da seção Railway acima para configurar o Cloudflare R2.
+
+### 3. Configurar Render (Aplicação)
+1. Acesse [render.com](https://render.com) e crie uma conta gratuita
+2. Conecte seu repositório GitHub
+3. Crie um novo **Web Service** baseado no seu repositório
+4. Configure as seguintes variáveis de ambiente no painel do Render:
+   ```
+   DATABASE_URL=postgresql://...
+   SECRET_KEY=uma-chave-secreta-forte
+   FLASK_ENV=production
+   R2_ACCESS_KEY_ID=...
+   R2_SECRET_ACCESS_KEY=...
+   R2_ACCOUNT_ID=...
+   R2_BUCKET_NAME=...
+   ```
+5. O Render detectará automaticamente o `render.yaml` e configurará o serviço
+
+### 4. Executar Migração do Banco
+Após o deploy, execute a migração:
+```bash
+# Conecte ao banco via psql ou ferramenta similar
+psql "DATABASE_URL" -f migration_postgres.sql
+```
+
+### 5. Acessar a Aplicação
+A aplicação estará disponível na URL fornecida pelo Render (algo como `https://medidores-app.onrender.com`).
+
+## 📁 Estrutura do Projeto para Deploy
+
+O projeto está organizado para facilitar o deploy:
+
+- **`.renderignore`**: Exclui arquivos desnecessários do deploy (dados legados, arquivos temporários)
+- **`render.yaml`**: Configuração específica do Render
+- **`backend/`**: Código principal da aplicação
+- **`app/`**: Templates e assets estáticos
+- **`.env.example`**: Exemplo das variáveis de ambiente necessárias
+
+## 🔧 Desenvolvimento Local
+
+Para desenvolvimento local:
+
+1. Clone o repositório
+2. Instale as dependências: `pip install -r backend/requirements.txt`
+3. Configure as variáveis de ambiente (veja `.env.example`)
+4. Execute: `python backend/main.py`
+
+## 📊 Funcionalidades
+
+- Cadastro de prédios, apartamentos e medidores
+- Registro de leituras de água e gás
+- Cálculo automático de consumos e tarifas
+- Geração de relatórios em PDF e Excel
+- Interface web responsiva
+- Armazenamento de imagens dos medidores
 ├── .env.example
 └── README.md
 ```

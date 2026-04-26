@@ -1,0 +1,44 @@
+# Arquivos/pastas a serem ignorados no deploy do Render
+# Estes arquivos ficam no repositório GitHub mas não vão para produção
+
+# Dados locais e bancos de teste
+db/*.db
+db/*.sqlite
+db/*.sqlite3
+
+# Arquivos temporários e de desenvolvimento
+temp/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Arquivos de configuração local
+.env
+.env.local
+.env.production
+
+# IDE e ferramentas de desenvolvimento
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs e arquivos temporários
+*.log
+logs/
+
+# Arquivos de migração legados (se não forem necessários)
+# migrate_data.py
+# migrate_db.py
+# migration_postgres.sql
+
+# Scripts de teste locais
+test_*.py
+backend/tests/
+
+# Arquivos de dados de exemplo ou legado
+# Manter no GitHub mas não enviar para produção
+data/
+#templates/*.pdf
+*.zip
