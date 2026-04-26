@@ -2,6 +2,7 @@
 
 import os
 import sys
+from datetime import datetime
 
 # Adicionar backend ao path
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -17,7 +18,7 @@ test_file = "temp/test_r2.txt"
 os.makedirs("temp", exist_ok=True)
 
 with open(test_file, 'w') as f:
-    f.write("Teste R2 - " + str(__import__('datetime').datetime.now()))
+    f.write("Teste R2 - " + str(datetime.now()))
 
 try:
     # Upload

@@ -4,6 +4,7 @@ Script de teste para upload de imagens no Cloudflare R2
 """
 import os
 import sys
+from datetime import datetime
 
 # Adicionar backend ao path
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -21,7 +22,7 @@ def test_r2_upload():
     os.makedirs("temp", exist_ok=True)
 
     with open(test_file, 'w') as f:
-        f.write("Arquivo de teste para R2\nData: " + str(os.datetime.now()))
+        f.write("Arquivo de teste para R2\nData: " + str(datetime.now()))
 
     try:
         # Upload
