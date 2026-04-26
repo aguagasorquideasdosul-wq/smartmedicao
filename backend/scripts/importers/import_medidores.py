@@ -34,7 +34,7 @@ import os
 from datetime import datetime
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 def buscar_apto_id(predio_id, nome_apto):
     conn = sqlite3.connect(DB_PATH)
@@ -81,7 +81,7 @@ def verificar_medidor_existente(apto_id, tipo, data_instalacao, data_remocao=Non
     return None
 
 import sqlite3
-from config import DB_PATH
+from backend.config import DB_PATH
 from backend.scripts.importers.import_medidores import verificar_medidor_existente
 
 def inserir_medidor_dados(dados):

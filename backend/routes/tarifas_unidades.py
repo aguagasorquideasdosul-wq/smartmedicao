@@ -1,6 +1,5 @@
 from flask import Blueprint, request, jsonify, session
-import sqlite3
-from config import DB_PATH
+from backend.db import get_connection
 from scripts.compute.calcular_tarifas import calcular_tarifas
 import json
 
@@ -19,7 +18,7 @@ def calcular_tarifas_api():
         if not predio_id or not mes_ano or not tipo:
             return jsonify({"status": "erro", "mensagem": "Parâmetros obrigatórios ausentes: predio_id, mes_ano ou tipo."}), 400
 
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Verificar se já existem tarifas calculadas para o período, tipo e prédio
@@ -84,7 +83,7 @@ def listar_tarifas():
         if 'user_id' not in session:
             return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
 
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Obter os filtros da requisição

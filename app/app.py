@@ -1,22 +1,13 @@
 import sys
 import os
-import sqlite3
 
-# Adiciona o caminho para o root do projeto e para o backend
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-if ROOT_DIR not in sys.path:
-    sys.path.insert(0, ROOT_DIR)
+
+# Ajusta o path para que import backend.* funcione quando rodar diretamente de app/app.py
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ROOT_DIR)
+
 
 from flask import Flask, render_template
-from backend.config import DB_PATH, DB_TYPE
-from backend.database import criar_tabelas
-
-# Criação das tabelas apenas quando usamos SQLite local
-if DB_TYPE == 'sqlite':
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    criar_tabelas(conn)
-    conn.close()
 
 # Inicializa app Flask
 app = Flask(__name__)

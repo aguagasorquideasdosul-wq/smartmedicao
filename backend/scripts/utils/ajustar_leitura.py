@@ -3,7 +3,7 @@ import sys
 import os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '.')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 def ajustar_leitura(leitura_id, novo_medidor_id):
     conn = sqlite3.connect(DB_PATH)

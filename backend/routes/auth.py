@@ -1,9 +1,8 @@
 from flask import Blueprint, request, session, redirect, url_for, render_template
-import sqlite3
 import traceback
 from werkzeug.security import generate_password_hash, check_password_hash
 
-from config import DB_PATH
+from backend.db import get_connection
 
 bp_auth = Blueprint('bp_auth', __name__)
 
@@ -64,7 +63,7 @@ def login():
     if not email or not senha:
         return render_template('login.html', erro='Preencha e-mail e senha.')
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
         "SELECT id, nome, senha_hash, role, ativo, redefinir_senha FROM usuarios WHERE LOWER(email) = ?",
@@ -111,7 +110,7 @@ def reset_password():
         return render_template('reset_password.html', erro='As senhas não coincidem.')
 
     senha_hash = generate_password_hash(senha, method='pbkdf2:sha256', salt_length=16)
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
         "UPDATE usuarios SET senha_hash = ?, redefinir_senha = 0 WHERE id = ?",
@@ -149,7 +148,7 @@ def forgot_password():
     if not email:
         return render_template('forgot_password.html', erro='Preencha o e-mail.')
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT id, ativo FROM usuarios WHERE LOWER(email) = ?", (email,))
     row = cursor.fetchone()
@@ -170,7 +169,7 @@ def logout():
 @bp_auth.route('/register', methods=['GET', 'POST'])
 @role_required(['admin'])
 def register():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT id, nome FROM predios ORDER BY nome")
     predios = cursor.fetchall()
@@ -278,7 +277,7 @@ def register():
 @bp_auth.route('/users')
 @role_required(['admin'])
 def list_users():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT id, email, nome, role, ativo FROM usuarios ORDER BY nome")
     users = cursor.fetchall()
@@ -297,7 +296,7 @@ def list_users():
 @bp_auth.route('/users/<int:user_id>/associations', methods=['GET', 'POST'])
 @role_required(['admin'])
 def manage_user_associations(user_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT id, email, nome, role, ativo FROM usuarios WHERE id = ?", (user_id,))
     user = cursor.fetchone()

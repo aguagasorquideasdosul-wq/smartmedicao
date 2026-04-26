@@ -1,12 +1,13 @@
 import os
-from database_postgres import init_db
+import sys
+
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
 from app.app import app
 
 if __name__ == '__main__':
-    # Inicializar banco de dados
-    init_db()
-    print("Banco de dados inicializado com sucesso.")
-
     # Executar aplicação Flask
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)

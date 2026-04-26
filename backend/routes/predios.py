@@ -2,10 +2,9 @@ from flask import Blueprint, request, jsonify, session
 import os
 import sys
 import traceback
-import sqlite3
 
 # Importa caminho do banco
-from config import DB_PATH
+from backend.db import get_connection
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'importers')))
 from backend.scripts.importers.import_predio import verificar_predio_existente, inserir_predio_dados
@@ -45,7 +44,7 @@ def listar_predios():
     if 'user_id' not in session:
         return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     if session.get('role') == 'admin':
@@ -73,7 +72,7 @@ def listar_predios():
 
 @bp_predios.route('/<int:predio_id>', methods=['DELETE'])
 def remover_predio(predio_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     # Buscar nome do prédio para exibir na mensagem final
@@ -117,7 +116,7 @@ def remover_predio(predio_id):
 @bp_predios.route('/<int:predio_id>', methods=['PUT'])
 def atualizar_predio(predio_id):
     data = request.get_json()
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
         UPDATE predios SET nome = ?, cnpj = ?, sindico = ?, telefone = ?, email = ?

@@ -33,7 +33,7 @@ import os
 from datetime import datetime
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 def datas_sobrepoem(ini1, fim1, ini2, fim2):
     if not fim1:

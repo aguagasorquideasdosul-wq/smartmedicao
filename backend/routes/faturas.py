@@ -1,6 +1,5 @@
 from flask import Blueprint, request, jsonify, session
-import sqlite3
-from config import DB_PATH
+from backend.db import get_connection
 
 bp_faturas = Blueprint('bp_faturas', __name__, url_prefix='/api/faturas')
 
@@ -9,7 +8,7 @@ def listar_faturas():
     if 'user_id' not in session:
         return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     predio_id = request.args.get("predio_id", type=int)
@@ -69,7 +68,7 @@ def listar_faturas():
 def cadastrar_fatura():
     try:
         data = request.get_json()
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Verificar se já existe uma fatura para o mesmo prédio, tipo e mês/ano
@@ -115,7 +114,7 @@ def remover_fatura(id):
     if session.get('role') != 'admin':
         return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Buscar informações da fatura
@@ -158,7 +157,7 @@ def editar_fatura(id):
         return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
     try:
         data = request.get_json()
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Atualizar a fatura

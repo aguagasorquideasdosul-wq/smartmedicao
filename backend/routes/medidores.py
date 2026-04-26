@@ -1,9 +1,8 @@
 from flask import Blueprint, request, jsonify, session
-import sqlite3
 import os
 import sys
 import traceback
-from config import DB_PATH
+from backend.db import get_connection
 
 from werkzeug.utils import secure_filename
 from backend.scripts.importers.import_medidores import import_dados
@@ -53,7 +52,7 @@ def listar_medidores():
     if 'user_id' not in session:
         return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     predio_id = request.args.get("predio_id", type=int)
@@ -139,7 +138,7 @@ def editar_medidor(id):
         return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
     try:
         data = request.get_json()
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -169,7 +168,7 @@ def remover_medidor(id):
     if session.get('role') != 'admin':
         return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     # Buscar informações do medidor

@@ -23,7 +23,7 @@ import os
 
 # Garante que o config seja encontrado
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 # COMMAND LINE
 def importar_predio(json_file, force=False):

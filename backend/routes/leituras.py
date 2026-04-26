@@ -1,11 +1,10 @@
 from flask import Blueprint, request, jsonify
-import sqlite3
 
 import os
 from werkzeug.utils import secure_filename
 from backend.scripts.importers.import_leituras import import_dados
 
-from config import DB_PATH
+from backend.db import get_connection
 
 
 bp_leituras = Blueprint('bp_leituras', __name__, url_prefix='/api/leituras')
@@ -50,7 +49,7 @@ def importar_leituras():
 
 @bp_leituras.route('/listar', methods=['GET'])
 def listar_leituras():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     predio_id = request.args.get("predio_id", type=int)
@@ -104,7 +103,7 @@ def listar_leituras():
 def cadastrar_leitura():
     try:
         data = request.get_json()
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Calcular o campo mes_ano a partir da data_leitura
@@ -143,7 +142,7 @@ def cadastrar_leitura():
 def editar_leitura(id):
     try:
         data = request.get_json()
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Buscar o medidor ativo para o apartamento e tipo na data da leitura
@@ -177,7 +176,7 @@ def editar_leitura(id):
 @bp_leituras.route('/<int:id>', methods=['DELETE'])
 def remover_leitura(id):
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Verificar se a leitura existe

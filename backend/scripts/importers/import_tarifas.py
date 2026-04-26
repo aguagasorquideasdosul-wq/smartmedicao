@@ -34,7 +34,7 @@ import os
 from datetime import datetime
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 def datas_sobrepoem(d1_ini, d1_fim, d2_ini, d2_fim):
     if not d1_fim: d1_fim = datetime.max

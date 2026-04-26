@@ -1,9 +1,8 @@
 from flask import Blueprint, Response, request, jsonify, send_file, session
-import sqlite3
 import os
 import zipfile
 import io
-from config import DB_PATH
+from backend.db import get_connection
 from scripts.compute import relatorios as relatorios_compute  # Ajuste o caminho conforme necessário
 import time
 
@@ -137,7 +136,7 @@ def histograma():
     return jsonify(faixas)
 
 def obter_consumos_por_mes(mes_ano, tipo, predio_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
         SELECT c.consumo FROM consumos c
@@ -193,7 +192,7 @@ def scatter_agua_gas():
     if user_role != 'admin' and int(predio_id) not in allowed_predios:
         return jsonify({"status": "erro", "mensagem": "Acesso negado ao prédio."}), 403
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     # Busca consumo de água e gás para cada apartamento do prédio no mês
     cursor.execute("""
@@ -230,7 +229,7 @@ def historico_apto():
     apto_id = request.args.get('apto_id')
 
     # Verificar acesso ao apartamento
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT predio_id FROM apartamentos WHERE id = ?", (apto_id,))
     row = cursor.fetchone()
@@ -270,7 +269,7 @@ def historico_agua_gas():
     apto_id = request.args.get('apto_id')
 
     # Verificar acesso ao apartamento
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT predio_id FROM apartamentos WHERE id = ?", (apto_id,))
     row = cursor.fetchone()
@@ -312,7 +311,7 @@ def historico_apto_completo():
     apto_id = request.args.get('apto_id')
 
     # Verificar acesso ao apartamento (através do prédio)
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT predio_id FROM apartamentos WHERE id = ?", (apto_id,))
     row = cursor.fetchone()
@@ -378,7 +377,7 @@ def historico_apto_completo():
 def heatmap_consumo():
     predio_id = request.args.get('predio_id')
     tipo = request.args.get('tipo')
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
         SELECT a.nome_apto, c.mes_ano, c.consumo, c.leitura_atual
@@ -429,7 +428,7 @@ def multirelatorio():
     y = float(request.args.get('y', 0))
     k = float(request.args.get('k', 0))
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
         SELECT a.nome_apto,

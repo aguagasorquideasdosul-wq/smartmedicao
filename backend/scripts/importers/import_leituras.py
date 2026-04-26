@@ -33,7 +33,7 @@ import math
 from decimal import Decimal, ROUND_HALF_UP
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 FORCE = '--force' in sys.argv or '--rw' in sys.argv
 

@@ -1,12 +1,11 @@
 from flask import Blueprint, request, jsonify
-import sqlite3
-from config import DB_PATH
+from backend.db import get_connection
 
 bp_metodos = Blueprint('bp_metodos', __name__, url_prefix='/api/metodos')
 
 @bp_metodos.route('/listar', methods=['GET'])
 def listar_metodos():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     predio_id = request.args.get("predio_id", type=int)
@@ -45,7 +44,7 @@ def listar_metodos():
 def cadastrar_metodo():
     try:
         data = request.get_json()
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Verificar sobreposição de datas
@@ -85,7 +84,7 @@ def cadastrar_metodo():
 @bp_metodos.route('/<int:id>', methods=['DELETE'])
 def remover_metodo(id):
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Verificar se o método está sendo usado
@@ -114,7 +113,7 @@ def remover_metodo(id):
 def editar_metodo(id):
     try:
         data = request.get_json()
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Verificar sobreposição de datas

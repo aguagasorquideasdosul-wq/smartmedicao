@@ -1,13 +1,12 @@
 
 from flask import Blueprint, request, jsonify, session
-import sqlite3
 import traceback
 import os
 import sys
 from werkzeug.utils import secure_filename
 from backend.scripts.importers.import_apartamentos import import_dados_csv
 
-from config import DB_PATH
+from backend.db import get_connection
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'importers')))
 from backend.scripts.importers.import_apartamentos import verificar_apartamento_existente, inserir_apartamento_dados
@@ -51,7 +50,7 @@ def listar_apartamentos():
     if 'user_id' not in session:
         return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     predio_id = request.args.get("predio_id", type=int)
@@ -159,7 +158,7 @@ def editar_apartamento(id):
 
     data = request.get_json()
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     cursor.execute("""
@@ -185,7 +184,7 @@ def deletar_apartamento(id):
     if session.get('role') != 'admin':
         return jsonify({"status": "erro", "mensagem": "Acesso negado."}), 403
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     print("procurando apto id " ,id)
     # Buscar nome do apartamento

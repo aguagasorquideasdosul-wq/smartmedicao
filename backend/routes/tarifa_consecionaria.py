@@ -1,13 +1,12 @@
 from flask import Blueprint, request, jsonify
 from datetime import datetime
-import sqlite3
-from config import DB_PATH
+from backend.db import get_connection
 
 bp_tarifas = Blueprint('bp_tarifas', __name__, url_prefix='/api/tarifas')
 
 @bp_tarifas.route('/listar', methods=['GET'])
 def listar_tarifas():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
         SELECT t.id, p.nome AS predio, t.tipo, t.faixa_inicio, t.faixa_fim, t.preco, t.acumulado, t.data_inicio, t.data_fim
@@ -56,7 +55,7 @@ def cadastrar_tarifa():
         data_inicio = datetime.strptime(data['data_inicio'], "%Y-%m-%d")
         data_fim = datetime.strptime(data['data_fim'], "%Y-%m-%d") if data.get('data_fim') else None
 
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Validar sobreposição de faixas e datas no banco
@@ -106,7 +105,7 @@ def cadastrar_tarifa():
 @bp_tarifas.route('/<int:id>', methods=['DELETE'])
 def remover_tarifa(id):
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Buscar informações da tarifa
@@ -156,7 +155,7 @@ def editar_tarifa(id):
         data_inicio = datetime.strptime(data['data_inicio'], "%Y-%m-%d")
         data_fim = datetime.strptime(data['data_fim'], "%Y-%m-%d") if data.get('data_fim') else None
 
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         # Validar sobreposição de faixas e datas

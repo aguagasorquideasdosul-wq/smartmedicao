@@ -1,13 +1,12 @@
-import sqlite3
 import json
 import os
 import io 
 import xlsxwriter  # Biblioteca para gerar arquivos XLS
 from datetime import datetime, timedelta
+from decimal import Decimal
 
+from backend.db import get_connection
 from scripts.relatorios import relatorio_pdf 
-
-from config import DB_PATH
 
 def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
     """
@@ -18,7 +17,7 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
     :param apto: Nome do apartamento (opcional). Se None, gera relatórios para todos os apartamentos.
     :return: Lista de caminhos dos arquivos PDF gerados.
     """
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     template_path= get_template_path(cursor, id_predio, "unidade")   
@@ -26,6 +25,10 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
     # Buscar dados do condomínio (uma vez, pois é igual para todas as unidades)
     dados_condo = buscar_dados_condominio(cursor, id_predio, tipo, mes)
     dados_condo = [str(valor) for valor in dados_condo]
+
+    if tipo == "gas":
+        # Para gás, remover o último elemento (volume_residual) e manter apenas 5 elementos
+        dados_condo[4] = "" # dados_condo[:5]
 
     titulo = "DEMONSTRATIVO DE CONSUMO MENSAL DE ÁGUA E ESGOTO"
 
@@ -35,8 +38,8 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
 
     if tipo == "gas":
         titulo = "DEMONSTRATIVO DE CONSUMO MENSAL DE GÁS"
-        titulos_condo = ["Leitura Anterior", "Leitura Atual", "Consumo (m^3)", "Faturado (m^3)",  "Valor Faturado", "Somatorio Consumos m^3"]
-        titulos_unidade = ["Leitura Anterior", "Leitura Atual", "Consumo", "Valor (m^3)", "Valor Total", ""]
+        titulos_condo = ["Leitura Anterior", "Leitura Atual", "Consumo (m^3)", "Faturado (m^3)", "","Valor Faturado"]
+        titulos_unidade = ["Leitura Anterior", "Leitura Atual", "Consumo",  "Valor (m^3)", "", "Valor Total"]
         notas = "- Valor (m^3): é o valor do m^3 de gás, calculado dividindo o valor total da fatura pelo Somatorio de Consumos de todos os medidores instalados."
 
 
@@ -54,12 +57,35 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
             dados_unidade = buscar_dados_unidade(cursor, id_predio, tipo, mes, apto)
             consumo_historico = buscar_ultimos_consumos(cursor, id_predio, tipo, apto, mes) 
             
+            # Extrair detalhe_json antes de converter para string
+            detalhe_json = dados_unidade[7] if len(dados_unidade) > 7 else "{}"
+            
             dados_unidade = [str(valor) for valor in dados_unidade]
+            
+            # Arredondar tarifa_base para 2 casas decimais (índice 3) - já como string
+            if len(dados_unidade) > 3:
+                try:
+                    dados_unidade[3] = f"{float(dados_unidade[3]):.2f}"
+                except (ValueError, TypeError):
+                    pass  # Manter valor original se não conseguir converter
             if dados_unidade[6] == "None":
                 dados_unidade[6] = ""
-            observacoes = dados_unidade[6] 
+            observacoes = dados_unidade[6]  # Observação real está no índice 6
+            dados_unidade = dados_unidade[:6]  # Remover observacoes e detalhe_json, manter apenas os 6 primeiros campos
             
-            print(f"[INFO] Dados da unidade: {dados_unidade}")
+            if tipo == "gas":
+                # Para gás, usar o preco_unitario do detalhe_json
+                try:
+                    detalhe_data = json.loads(detalhe_json) if detalhe_json else {}
+                    preco_unitario = detalhe_data.get("preco_unitario", 0)
+                    valor_unitario = f"{preco_unitario:.2f}" if preco_unitario != 0 else "0.00"
+                except (json.JSONDecodeError, ValueError):
+                    # Fallback para cálculo se JSON estiver corrompido
+                    consumo_val = float(dados_unidade[2])
+                    valor_val = float(dados_unidade[5])
+                    valor_unitario = f"{valor_val / consumo_val:.2f}" if consumo_val != 0 else "0.00"
+                
+                dados_unidade = [dados_unidade[0], dados_unidade[1], dados_unidade[2], valor_unitario, "", dados_unidade[5]]
             print(f"[INFO] Consumo histórico: {consumo_historico}")
             
             outfile = relatorio_pdf.generate_pdf( template_path, apto, mes, 
@@ -95,9 +121,35 @@ def gerar_relatorio_unidade(mes, id_predio, tipo, apto=None, callback=None):
                     dados_unidade = buscar_dados_unidade(cursor, id_predio, tipo, mes, nome_apto)
                     consumo_historico = buscar_ultimos_consumos(cursor, id_predio, tipo, nome_apto, mes) 
                     
+                    # Extrair detalhe_json antes de converter para string
+                    detalhe_json = dados_unidade[7] if len(dados_unidade) > 7 else "{}"
+                    
                     dados_unidade = [str(valor) for valor in dados_unidade]
+                    
+                    # Arredondar tarifa_base para 2 casas decimais (índice 3) - já como string
+                    if len(dados_unidade) > 3:
+                        try:
+                            dados_unidade[3] = f"{float(dados_unidade[3]):.2f}"
+                        except (ValueError, TypeError):
+                            pass  # Manter valor original se não conseguir converter
                     if dados_unidade[6] == "None":
                         dados_unidade[6] = ""
+                    observacoes = dados_unidade[6]  # Observação real está no índice 6
+                    dados_unidade = dados_unidade[:6]  # Remover observacoes e detalhe_json, manter apenas os 6 primeiros campos
+                    
+                    if tipo == "gas":
+                        # Para gás, usar o preco_unitario do detalhe_json
+                        try:
+                            detalhe_data = json.loads(detalhe_json) if detalhe_json else {}
+                            preco_unitario = detalhe_data.get("preco_unitario", 0)
+                            valor_unitario = f"{preco_unitario:.2f}" if preco_unitario != 0 else "0.00"
+                        except (json.JSONDecodeError, ValueError):
+                            # Fallback para cálculo se JSON estiver corrompido
+                            consumo_val = float(dados_unidade[2])
+                            valor_val = float(dados_unidade[5])
+                            valor_unitario = f"{valor_val / consumo_val:.2f}" if consumo_val != 0 else "0.00"
+                        
+                        dados_unidade = [dados_unidade[0], dados_unidade[1], dados_unidade[2], valor_unitario, "", dados_unidade[5]]
 
                     pdf_buffer = relatorio_pdf.generate_pdf( template_path, nome_apto, mes, 
                                        titulo, notas, observacoes, titulos_condo, titulos_unidade,
@@ -160,7 +212,8 @@ def buscar_dados_unidade(cursor, id_predio, tipo, mes, apto):
             (ct.valor + ct.desconto) AS tarifa_base, 
             ct.desconto AS desconto_tarifa, 
             ct.valor AS valor_final,
-            c.observacao
+            c.observacao,
+            ct.detalhe_json
         FROM consumos c
         JOIN consumo_tarifas ct ON c.id = ct.consumo_id
         JOIN apartamentos a ON a.id = c.apto_id
@@ -341,7 +394,7 @@ def coletar_dados_relatorio_global(mes, id_predio, tipo, apto_ids=None):
     Reutilizável tanto para a geração de XLS quanto para visualização em JSON.
     :param apto_ids: Lista opcional de IDs de apartamentos para filtrar (para moradores)
     """
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     try:
@@ -365,13 +418,21 @@ def coletar_dados_relatorio_global(mes, id_predio, tipo, apto_ids=None):
 
 
 
+        # Converter mês YYYY-MM para data válida no primeiro dia do mês
+        try:
+            mes_data = datetime.strptime(mes, "%Y-%m").date()
+        except ValueError:
+            raise ValueError(f"Formato de mês inválido: {mes}. Use YYYY-MM.")
+
+        mes_data_str = mes_data.isoformat()
+
         # Buscar faixas tarifárias
         cursor.execute("""
             SELECT faixa_inicio, faixa_fim, preco, acumulado
             FROM tarifas
             WHERE predio_id = ? AND tipo = ? AND data_inicio <= ? AND (data_fim IS NULL OR data_fim >= ?)
             ORDER BY faixa_inicio
-        """, (id_predio, tipo, mes, mes))
+        """, (id_predio, tipo, mes_data_str, mes_data_str))
         tarifas = []
         for row in cursor.fetchall():
             faixa_inicio, faixa_fim, preco, acumulado = row
@@ -711,9 +772,9 @@ def gerar_relatorio_xls(unidades, titulos, dados_condominio, tarifas, desconto_t
         worksheet.write(row, col, titulo, bold_border)
 
     # Escrever os dados das unidades
-    consumo_total = 0
-    valor_total = 0
-    desconto_total = 0
+    consumo_total = 0.0
+    valor_total = Decimal(0)
+    desconto_total = Decimal(0)
     for unidade in unidades:
         row += 1
         worksheet.write(row, 0, unidade["unidade"], border_format)

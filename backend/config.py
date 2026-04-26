@@ -14,6 +14,7 @@ if DATABASE_URL:
     # Usar PostgreSQL se DATABASE_URL estiver definida
     DB_TYPE = 'postgresql'
     DB_PATH = DATABASE_URL
+    print(f"Usando PostgreSQL: {DB_PATH}")
 else:
     # Fallback para SQLite local
     print("⚠️ DATABASE_URL não definida. Usando SQLite local como fallback.")

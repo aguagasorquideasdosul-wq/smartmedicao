@@ -109,8 +109,8 @@
                             <td>${t.apartamento}</td>
                             <td>${t.tipo}</td>
                             <td>${t.mes_ano}</td>
-                            <td>R$ ${t.valor.toFixed(2)}</td>
-                            <td>R$ ${t.desconto.toFixed(2)}</td>
+                            <td>R$ ${Number(t.valor).toFixed(2)}</td>
+                            <td>R$ ${Number(t.desconto).toFixed(2)}</td>
                             <td><pre>${JSON.stringify(t.detalhes, null, 2)}</pre></td>
                         `;
                         tbody.appendChild(tr);

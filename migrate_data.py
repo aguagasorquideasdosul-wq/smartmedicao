@@ -5,12 +5,8 @@ Script para migrar dados do SQLite para PostgreSQL
 import sqlite3
 import psycopg2
 import os
-import sys
 
-# Adicionar backend ao path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'backend'))
-
-from config import DB_PATH, DB_TYPE
+from backend.config import DB_PATH, DB_TYPE
 
 def migrate_data():
     """Migra dados do SQLite para PostgreSQL"""

@@ -27,7 +27,7 @@ import os
 from datetime import datetime
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 def editar_medidor(json_path):
     with open(json_path, 'r', encoding='utf-8') as f:

@@ -1,10 +1,8 @@
 import psycopg2
 import psycopg2.extras
 import os
-import sys
 from urllib.parse import urlparse
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from config import DB_PATH, DB_TYPE
+from backend.config import DB_PATH, DB_TYPE
 
 def get_connection():
     """Retorna uma conexão com o banco de dados PostgreSQL"""

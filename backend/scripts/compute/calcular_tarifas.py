@@ -22,7 +22,7 @@ import json
 import importlib
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 from scripts.compute.calcular_consumos import calcular_consumos
 
 def calcular_tarifas(mes, nome_predio, tipo):

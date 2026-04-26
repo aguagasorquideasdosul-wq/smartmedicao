@@ -1,6 +1,5 @@
 from flask import Blueprint, request, jsonify, session
-import sqlite3
-from config import DB_PATH
+from backend.db import get_connection
 
 from scripts.compute.calcular_consumos import calcular_consumos
 
@@ -12,7 +11,7 @@ def listar_consumos():
         if 'user_id' not in session:
             return jsonify({"status": "erro", "mensagem": "Login necessário."}), 401
 
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
 
         predio_id = request.args.get("predio_id", type=int)
@@ -88,7 +87,7 @@ def calcular_consumos_api():
         force = data.get('force', False)  # Por padrão, force é False
 
         # Buscar o nome do prédio com base no predio_id
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_connection()
         cursor = conn.cursor()
         cursor.execute("SELECT nome FROM predios WHERE id = ?", (predio_id,))
         row = cursor.fetchone()

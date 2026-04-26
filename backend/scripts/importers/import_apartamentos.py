@@ -30,7 +30,7 @@ import sys
 import os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 def verificar_apartamento_existente(nome_apto, predio_id):
     conn = sqlite3.connect(DB_PATH)
@@ -56,7 +56,7 @@ def verificar_apartamento_existente(nome_apto, predio_id):
 
 
 import sqlite3
-from config import DB_PATH
+from backend.config import DB_PATH
 
 def inserir_apartamento_dados(data, force=False):
     """

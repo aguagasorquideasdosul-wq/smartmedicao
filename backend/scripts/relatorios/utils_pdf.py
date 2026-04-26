@@ -8,6 +8,8 @@ from reportlab.lib import colors
 def calcular_aspect_ratio(image_path):
     """Calcula a razão de aspecto de uma imagem."""
     img = cv2.imread(image_path)
+    if img is None:
+        return None  # Imagem não encontrada
     altura, largura, _ = img.shape
     return largura / altura
 
@@ -25,7 +27,7 @@ def Grafico_consumo(dados):
     """
     # Extrair os meses e os consumos da nova estrutura
     meses = [item["mes"] for item in dados]
-    consumos = [item["consumo"] for item in dados]
+    consumos = [float(item["consumo"]) for item in dados]
 
     # Configuração do gráfico
     drawing = Drawing(280, 150)
@@ -40,8 +42,13 @@ def Grafico_consumo(dados):
     bc.strokeColor = colors.black
     bc.barSpacing = 2.5
     bc.valueAxis.valueMin = 0
-    bc.valueAxis.valueMax = max(consumos) + 5
-    bc.valueAxis.valueStep = 5
+    if consumos:
+        max_consumo = max(consumos)
+        bc.valueAxis.valueMax = max_consumo + 5
+        bc.valueAxis.valueStep = max(1, (max_consumo + 5) // 10)  # Ajustar step baseado no máximo
+    else:
+        bc.valueAxis.valueMax = 10
+        bc.valueAxis.valueStep = 1
     bc.categoryAxis.categoryNames = meses
     bc.bars[0].fillColor = colors.aquamarine
 
@@ -53,8 +60,11 @@ def Grafico_consumo(dados):
     # Adicionar os valores do eixo y dentro de cada barra
     for i, valor in enumerate(consumos):
         x_texto = bc.x + i * (bc.width / len(consumos)) + (bc.width / len(consumos)) / 2
-        y_texto = bc.y + valor * (bc.height / bc.valueAxis.valueMax) + 5
-        texto = String(x_texto, y_texto, f"{valor}", textAnchor="middle")
+        if bc.valueAxis.valueMax > 0:
+            y_texto = bc.y + valor * (bc.height / bc.valueAxis.valueMax) + 5
+        else:
+            y_texto = bc.y + 5
+        texto = String(x_texto, y_texto, f"{valor:.1f}", textAnchor="middle")
         drawing.add(texto)
 
     return drawing

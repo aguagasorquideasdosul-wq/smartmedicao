@@ -5,7 +5,7 @@ import os
 import sys
 import math
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
-from config import DB_PATH
+from backend.config import DB_PATH
 
 from decimal import Decimal, ROUND_HALF_UP
 
